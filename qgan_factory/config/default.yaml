@@ -1,0 +1,37 @@
+# Synz Phantom — Hyperparameters
+# Mirrors train_crystal.py argparse defaults with Phantom-specific values
+
+# ─── Architecture ─────────────────────────────────────────
+hidden_features: 6          # Number of qubits in quantum trunk
+hidden_layers: 2            # Number of HybridLayer repetitions
+spectrum_layer: 2           # Data re-uploading layers per QuantumLayer
+use_noise: 0.0              # Noise injection strength (0 = disabled)
+network_dim: 256            # Network head output dimension (flow stats)
+cpu_dim: 128                # CPU head output dimension (latency vectors)
+
+# ─── Data ─────────────────────────────────────────────────
+z_dim: 16                   # Latent noise dimension
+label_dim: 16               # 8 protocol slots + 8 anomaly slots
+data_dim: 384               # 256 + 128 = N + M
+
+# ─── Training ─────────────────────────────────────────────
+n_epochs: 500
+batch_size: 32
+lr_g: 0.000025              # Generator LR (half of critic, per WGAN-GP)
+lr_d: 0.00005               # Critic LR
+lambda_gp: 10               # Gradient penalty weight
+n_critic: 3                 # Critic steps per generator step
+lambda_network: 5.0         # Network structure MSE weight
+warmup_network: 30          # Epochs before full network MSE weight
+
+# ─── Plateau Detection ───────────────────────────────────
+plateau_window: 30          # Epochs to look back
+plateau_tol: 0.02           # W-loss range threshold
+
+# ─── LR Decay ────────────────────────────────────────────
+lr_decay_factor: 0.99       # Applied every lr_decay_every epochs
+lr_decay_every: 10
+
+# ─── Checkpointing ───────────────────────────────────────
+save_interval: 10           # Save checkpoint every N epochs
+out_folder: "./results_phantom"

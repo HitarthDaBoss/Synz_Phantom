@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+
+# PyTorch / ML
+*.pt
+*.pth
+*.onnx
+*.pickle
+*.pkl
+checkpoints/
+results_*/
+wandb/
+
+# Data
+*.csv
+*.pcap
+datasets/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# C/C++ Build
+edge_interceptor/build/
+*.o
+*.so
+*.a
+*.d
+compile_commands.json
+
+# Logs
+*.log

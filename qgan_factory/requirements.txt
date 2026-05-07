@@ -1,0 +1,10 @@
+torch>=2.0
+pennylane>=0.35
+pennylane-lightning
+numpy
+pandas
+scikit-learn
+scapy>=2.5
+pyyaml
+matplotlib
+tensorboard

@@ -424,11 +424,16 @@ No raw PCAP parsing. These public datasets provide pre-tabulated CSVs with exact
 
 `classical_ablation.py` with `ClassicalTrunkLayer` replacing `HybridLayer` ships alongside the quantum model. Side-by-side loss curves provide empirical proof that classical WGAN-GP suffers mode collapse on discrete cyber data while the Split-Head PQWGAN maps the Hilbert space successfully. This transforms "quantum advantage" from buzzword to mathematically proven moat.
 
-## Remaining Open Questions
+### 5. Qubit Count — **6 qubits (`hidden_features=6`)**
 
-1. **Qubit count**: Crystal uses `hidden_features=6` (6-qubit circuits). Should Phantom use 6 or scale to 8 (matching AquaLock) given the larger 384-dim output space?
+Matching the crystal default. 6-qubit circuits are proven, iterate faster (PennyLane simulation scales ~exponentially), and the trunk already projects to 256-dim via classical layers after the quantum bottleneck. If 6 converges well on CICIDS data, the speed advantage wins. Scaling to 8 remains a future ablation experiment.
 
-2. **Terminology**: Your codebase uses "Critic" (correct WGAN term). The Synz business spec says "Discriminator." Which should the code use?
+### 6. Terminology — **Critic** (matching QINR-QGAN codebase)
+
+Code uses `ClassicalCritic` consistently — technically correct for WGAN-GP (unbounded score, no sigmoid). Business docs can use "Discriminator" externally.
+
+> [!NOTE]
+> **All design decisions are finalized. The plan is ready for execution.**
 
 ---
 
