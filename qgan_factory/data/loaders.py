@@ -141,3 +141,26 @@ def _map_labels_to_slots(raw_labels):
             labels[i, 8] = 1.0
 
     return labels
+
+def load_master_dataset(dataset_path="qgan_factory/data/synz_master_dataset.pt"):
+    """
+    Loads the highly optimized pre-processed PyTorch tensor dataset 
+    created by the multi-dataset aggregator.
+    
+    Args:
+        dataset_path: Path to the .pt file
+        
+    Returns:
+        data: FloatTensor of shape (n_samples, 384)
+        labels: FloatTensor of shape (n_samples, 16)
+    """
+    print(f"Loading aggregated master dataset from {dataset_path}...")
+    if not os.path.exists(dataset_path):
+        raise FileNotFoundError(f"Master dataset not found at {dataset_path}. Please run aggregator.py first.")
+        
+    master = torch.load(dataset_path)
+    data = master['data']
+    labels = master['labels']
+    
+    print(f"Master dataset securely loaded into memory: {len(data)} samples.")
+    return data, labels

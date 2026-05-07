@@ -18,7 +18,6 @@ from torch.optim import Adam
 
 from ..models.phantom_generator import PQWGAN_CC_Phantom
 from ..models.classical_ablation import Classical_CC_Phantom
-from ..models.qhead import PhantomQHead
 from .losses import compute_gradient_penalty
 
 
@@ -50,14 +49,13 @@ def train(args):
 
     # ── Model ────────────────────────────────────────────────────────────
     gen_input_dim = z_dim + label_dim
-    critic_input_dim = data_dim + label_dim
     print(f"Initializing {'Classical' if args.classical else 'Quantum'} Phantom Model...")
 
     if args.classical:
         gan = Classical_CC_Phantom(
             input_dim_g=gen_input_dim,
             output_dim=data_dim,
-            input_dim_d=critic_input_dim,
+            input_dim_d=data_dim,
             hidden_features=args.hidden_features,
             hidden_layers=args.hidden_layers,
             network_dim=network_dim,
@@ -67,7 +65,7 @@ def train(args):
         gan = PQWGAN_CC_Phantom(
             input_dim_g=gen_input_dim,
             output_dim=data_dim,
-            input_dim_d=critic_input_dim,
+            input_dim_d=data_dim,
             hidden_features=args.hidden_features,
             hidden_layers=args.hidden_layers,
             spectrum_layer=args.spectrum_layer,
@@ -78,12 +76,10 @@ def train(args):
 
     generator = gan.generator.to(device)
     critic = gan.critic.to(device)
-    q_head = PhantomQHead(data_dim=data_dim).to(device)
 
     # ── Optimizers ───────────────────────────────────────────────────────
     # Per crystal spec: lr_critic=0.00005, lr_generator=0.000025
     optimizer_C = Adam(critic.parameters(), lr=args.lr_d, betas=(0.0, 0.9))
-    optimizer_Q = Adam(q_head.parameters(), lr=args.lr_d, betas=(0.0, 0.9))
     optimizer_G = Adam(generator.parameters(), lr=args.lr_g, betas=(0.0, 0.9))
 
     lambda_gp = 10
@@ -98,11 +94,13 @@ def train(args):
         "epoch": [],
         "d_loss": [],
         "wasserstein": [],
-        "q_real_loss": [],
-        "q_fake_loss": [],
+        "diagnostic_real": [],
+        "diagnostic_fake": [],
         "network_loss": [],
         "total_g_loss": [],
     }
+    
+    bce_loss = nn.BCEWithLogitsLoss()
 
     start_epoch = 0
     if args.resume_checkpoint and os.path.exists(args.resume_checkpoint):
@@ -110,7 +108,6 @@ def train(args):
         ckpt = torch.load(args.resume_checkpoint, map_location=device)
         generator.load_state_dict(ckpt["generator"])
         critic.load_state_dict(ckpt["critic"])
-        q_head.load_state_dict(ckpt["q_head"])
         start_epoch = ckpt["epoch"] + 1
         print(f"Resumed at epoch {start_epoch}")
 
@@ -126,37 +123,33 @@ def train(args):
 
             # ── Critic step ──────────────────────────────────────────────
             optimizer_C.zero_grad()
-            optimizer_Q.zero_grad()
 
             z = torch.randn(bs, z_dim).to(device)
             gen_input = torch.cat([z, labels], dim=1)
 
             fake_data = generator(gen_input).detach()  # no G gradients here
 
-            real_cond = torch.cat([real_data, labels], dim=1)
-            fake_cond = torch.cat([fake_data, labels], dim=1)
-            d_real = critic(real_cond)
-            d_fake = critic(fake_cond)
+            d_real, diag_real = critic(real_data)
+            d_fake, diag_fake = critic(fake_data)
 
             gp = compute_gradient_penalty(
-                critic, real_data, fake_data, labels, device
+                critic, real_data, fake_data, device
             )
             l_critic = torch.mean(d_fake) - torch.mean(d_real)
             wasserstein = torch.mean(d_real) - torch.mean(d_fake)  # logged
 
-            # Q-Head composition loss on REAL data
-            l_q_real = q_head.q_real_loss(real_data, labels)
+            # AC-WGAN Classification loss on REAL data
+            l_diag_real = bce_loss(diag_real, labels)
 
-            # Total D loss — matches crystal pattern
-            d_loss = l_critic + lambda_gp * gp + 0.001 * l_q_real
+            # Total D loss
+            d_loss = l_critic + lambda_gp * gp + l_diag_real
 
             d_loss.backward()
             optimizer_C.step()
-            optimizer_Q.step()
 
             ep_d += d_loss.item()
             ep_w += wasserstein.item()
-            ep_qr += l_q_real.item()
+            ep_qr += l_diag_real.item()
             n_d += 1
 
             # ── Generator step (every n_critic critic steps) ─────────────
@@ -167,12 +160,11 @@ def train(args):
                 gen_input = torch.cat([z, labels], dim=1)
                 fake_data = generator(gen_input)
 
-                fake_cond = torch.cat([fake_data, labels], dim=1)
-                d_fake_for_g = critic(fake_cond)
+                d_fake_for_g, diag_fake_for_g = critic(fake_data)
                 g_wgan = -torch.mean(d_fake_for_g)
 
-                # Q-Head composition loss on FAKE data
-                l_q_fake = q_head.q_fake_loss(fake_data, labels)
+                # AC-WGAN Classification loss on FAKE data
+                l_diag_fake = bce_loss(diag_fake_for_g, labels)
 
                 # Network structure MSE: penalise deviation of generated
                 # flow features (first 256 outputs) from real distribution.
@@ -182,12 +174,12 @@ def train(args):
                 )
 
                 # Total G loss: WGAN + composition + network structure
-                g_loss = g_wgan + l_q_fake + network_w * l_network
+                g_loss = g_wgan + l_diag_fake + network_w * l_network
 
                 g_loss.backward()
                 optimizer_G.step()
 
-                ep_qf += l_q_fake.item()
+                ep_qf += l_diag_fake.item()
                 ep_net += l_network.item()
                 ep_g += g_loss.item()
                 n_g += 1
@@ -196,7 +188,7 @@ def train(args):
                     print(
                         f"[Epoch {epoch}/{args.n_epochs}] [Batch {i}/{len(dataloader)}] "
                         f"[D: {d_loss.item():.3f}] [W: {wasserstein.item():.3f}] "
-                        f"[Q_real: {l_q_real.item():.3f}] [Q_fake: {l_q_fake.item():.3f}] "
+                        f"[Diag_real: {l_diag_real.item():.3f}] [Diag_fake: {l_diag_fake.item():.3f}] "
                         f"[Net: {l_network.item():.4f}] [net_w: {network_w:.2f}]"
                     )
 
@@ -207,7 +199,6 @@ def train(args):
                 {
                     "generator": generator.state_dict(),
                     "critic": critic.state_dict(),
-                    "q_head": q_head.state_dict(),
                     "epoch": epoch,
                 },
                 save_path,
@@ -216,15 +207,15 @@ def train(args):
 
         # ── LR decay — matches crystal: lr *= 0.99 every 10 epochs ──────
         if (epoch + 1) % 10 == 0:
-            for opt_x in [optimizer_C, optimizer_Q, optimizer_G]:
+            for opt_x in [optimizer_C, optimizer_G]:
                 for pg in opt_x.param_groups:
                     pg["lr"] *= 0.99
 
         epoch_losses["epoch"].append(epoch)
         epoch_losses["d_loss"].append(ep_d / max(1, n_d))
         epoch_losses["wasserstein"].append(ep_w / max(1, n_d))
-        epoch_losses["q_real_loss"].append(ep_qr / max(1, n_d))
-        epoch_losses["q_fake_loss"].append(ep_qf / max(1, n_g))
+        epoch_losses["diagnostic_real"].append(ep_qr / max(1, n_d))
+        epoch_losses["diagnostic_fake"].append(ep_qf / max(1, n_g))
         epoch_losses["network_loss"].append(ep_net / max(1, n_g))
         epoch_losses["total_g_loss"].append(ep_g / max(1, n_g))
 
@@ -255,8 +246,8 @@ def train(args):
         writer = csv.writer(f)
         writer.writerow(
             [
-                "epoch", "d_loss", "wasserstein", "q_real_loss",
-                "q_fake_loss", "network_loss", "total_g_loss",
+                "epoch", "d_loss", "wasserstein", "diagnostic_real",
+                "diagnostic_fake", "network_loss", "total_g_loss",
             ]
         )
         for i in range(len(epoch_losses["epoch"])):
@@ -265,8 +256,8 @@ def train(args):
                     epoch_losses["epoch"][i],
                     epoch_losses["d_loss"][i],
                     epoch_losses["wasserstein"][i],
-                    epoch_losses["q_real_loss"][i],
-                    epoch_losses["q_fake_loss"][i],
+                    epoch_losses["diagnostic_real"][i],
+                    epoch_losses["diagnostic_fake"][i],
                     epoch_losses["network_loss"][i],
                     epoch_losses["total_g_loss"][i],
                 ]

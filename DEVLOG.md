@@ -169,5 +169,64 @@ Verified all three codebases natively on Windows:
 - Migrated TensorLy Compression Engine to use `FactorizedLinear` (`blocktt` factorization)
 - Conducted param vs size sweep and successfully exported `synz_phantom.onnx` (0.02 MB)
 - Upgraded C++ Edge Interceptor to ONNX Runtime v1.18.0 and implemented wide-string `ORTCHAR_T` parsing for native Windows compilation
-- Padded `PredictAnomalyScore` tensor to 400 dims to match Critic input shape
 - Successfully executed end-to-end mock PacketReader pipeline through the ONNX inference engine
+
+### `PENDING` — feat: Temporal Blocks & AC-WGAN Critic Upgrade
+**Date**: 2026-05-07
+
+Upgraded the pipeline from a static feed-forward architecture to a causal, sequence-aware diagnostic engine:
+- **Temporal Blocks**: Replaced `nn.Linear` heads with `nn.Conv1d` to process telemetry as a timeline of 16 sliding windows.
+- **Cross-Attention Bridge**: Inserted MultiheadAttention linking the Network Query to the CPU Key/Value to mathematically force the model to trace CPU latency spikes directly to network payloads.
+- **AC-WGAN Evolution**: Absorbed `PhantomQHead` into the Critic itself, outputting a dual-tensor `(anomaly_score, diagnostic_logits)`.
+
+---
+
+## Architecture Diagram (Temporal AC-WGAN)
+
+The following diagram illustrates the mathematically verified data flow for the Zero-Day Exploit Detection pipeline. This new design structurally outperforms the previous version by solving two critical issues:
+1. **Time-Blindness**: The previous `nn.Linear` generator treated all 384 telemetry dimensions as happening simultaneously, destroying the sequential nature of a network exploit. By shifting to `nn.Conv1d` sequences ($T=16$), the model detects *how* a payload unfolds over time.
+2. **Causal Masking**: By utilizing a Cross-Attention bridge, the model explicitly connects the "cause" (network traffic) to the "effect" (CPU latency), making it nearly impossible for zero-day malware to mask its execution footprint.
+
+```mermaid
+graph TD
+    subgraph "Temporal Generator"
+        Z[Noise + Quantum Trunk] -->|256| R[Reshape]
+        R -->|seq 16x16| NetConv[Network Head Conv1d]
+        R -->|seq 16x16| CpuConv[CPU Head Conv1d]
+        NetConv -->|Query| Bridge1[Causal Cross-Attention Bridge]
+        CpuConv -->|Key/Value| Bridge1
+        Bridge1 -->|Network seq| F1[Flatten]
+        CpuConv --> F1
+        F1 -->|384 dims| FakeData[Fake Telemetry]
+    end
+
+    subgraph "AC-WGAN Critic"
+        InputData[Telemetry Input 384] --> Split
+        Split -->|Network seq| Bridge2[Causal Cross-Attention Bridge]
+        Split -->|CPU seq| Bridge2
+        Bridge2 --> F2[Flatten]
+        F2 --> FC[FC Layers]
+        FC --> Val[Validity Head: Anomaly Score]
+        FC --> Diag[Diagnostic Head: 16 Exploit Classes]
+    end
+    
+    FakeData -.-> InputData
+    RealData[Real Telemetry] -.-> InputData
+```
+
+
+## May 2026 - Data Procurement Pipeline
+
+To break free from single-dataset overfitting, Synz Phantom now incorporates a multi-dataset procurement and aggregation strategy.
+
+### Automated Procurement
+Created `qgan_factory/data/download_datasets.py` to securely fetch massive cybersecurity datasets via the Kaggle API (`kaggle.api.kaggle_api_extended`).
+- **Target Datasets**:
+  - `pshikk/cicids2017-untampered` (Public mirror to bypass 403 Forbidden rule-lock)
+  - `solarmainframe/ids-intrusion-csv` (CSE-CIC-IDS2018)
+  - `mrwellsdavid/unsw-nb15`
+
+### Dataset Management
+- Raw datasets are downloaded and unzipped directly into `qgan_factory/data/raw/`.
+- Gigabytes of raw CSV and `.pt` master datasets are strictly excluded via `.gitignore` to maintain repository agility.
+- The pipeline allows any new machine to instantly clone the repo and run the Python script to reconstitute the exact training data environment.

@@ -6,7 +6,7 @@ import sys
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
 from qgan_factory.models.phantom_generator import ClassicalCritic
 
-def load_critic(checkpoint_path, input_dim=400):
+def load_critic(checkpoint_path, input_dim=384):
     """
     Load the trained ClassicalCritic from a checkpoint.
     """
@@ -41,7 +41,7 @@ def extract_linear_weights(critic):
 
 if __name__ == "__main__":
     # Test with a dummy model
-    dummy_critic = ClassicalCritic(400)
+    dummy_critic = ClassicalCritic(384)
     weights = extract_linear_weights(dummy_critic)
     for name, (w, b) in weights.items():
         print(f"Layer: {name}, Weight shape: {w.shape}, Bias shape: {b.shape}")

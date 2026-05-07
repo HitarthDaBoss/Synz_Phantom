@@ -25,10 +25,10 @@ def plot_loss(csv_path, output_dir):
     axs[0, 1].set_xlabel('Epoch')
     axs[0, 1].legend()
     
-    # Plot Q_real vs Q_fake
-    axs[1, 0].plot(df['epoch'], df['q_real_loss'], label='Q_real (Critic)', color='orange')
-    axs[1, 0].plot(df['epoch'], df['q_fake_loss'], label='Q_fake (Generator)', color='purple')
-    axs[1, 0].set_title('Q-Head Composition Loss')
+    # Plot Diagnostic Classification Loss
+    axs[1, 0].plot(df['epoch'], df['diagnostic_real'], label='Diagnostic Real', color='orange')
+    axs[1, 0].plot(df['epoch'], df['diagnostic_fake'], label='Diagnostic Fake', color='purple')
+    axs[1, 0].set_title('AC-WGAN Classification Loss')
     axs[1, 0].set_xlabel('Epoch')
     axs[1, 0].legend()
     

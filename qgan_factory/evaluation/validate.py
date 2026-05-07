@@ -8,7 +8,6 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../'
 
 from qgan_factory.models.phantom_generator import PQWGAN_CC_Phantom
 from qgan_factory.models.classical_ablation import Classical_CC_Phantom
-from qgan_factory.models.qhead import PhantomQHead
 from qgan_factory.data.synthesize_baseline import generate_dummy_data
 
 def validate_checkpoint(checkpoint_path, n_samples=1000, classical=False):
@@ -36,14 +35,14 @@ def validate_checkpoint(checkpoint_path, n_samples=1000, classical=False):
         )
         
     generator = gan.generator.to(device)
-    q_head = PhantomQHead(data_dim=data_dim).to(device)
+    critic = gan.critic.to(device)
     
     ckpt = torch.load(checkpoint_path, map_location=device)
     generator.load_state_dict(ckpt['generator'])
-    q_head.load_state_dict(ckpt['q_head'])
+    critic.load_state_dict(ckpt['critic'])
     
     generator.eval()
-    q_head.eval()
+    critic.eval()
     
     print("Generating reference labels...")
     _, labels = generate_dummy_data(n_samples=n_samples, data_dim=data_dim, label_dim=label_dim)
@@ -55,10 +54,9 @@ def validate_checkpoint(checkpoint_path, n_samples=1000, classical=False):
         gen_input = torch.cat([z, labels], dim=1)
         fake_data = generator(gen_input)
         
-        # Predict labels using QHead
-        proto_s, anom_s, _, _ = q_head(fake_data)
-        pred_logits = torch.cat([proto_s, anom_s], dim=1)
-        pred_probs = torch.sigmoid(pred_logits)
+        # Predict labels using the AC-WGAN Critic's diagnostic head
+        _, diagnostic_logits = critic(fake_data)
+        pred_probs = torch.sigmoid(diagnostic_logits)
         pred_labels = (pred_probs > 0.5).float()
         
     # Calculate accuracy

@@ -10,21 +10,19 @@ import torch
 import torch.autograd as autograd
 
 
-def compute_gradient_penalty(critic, real_samples, fake_samples, labels, device):
+def compute_gradient_penalty(critic, real_samples, fake_samples, device):
     """
     Gradient penalty from Gulrajani et al. (2017).
     Enforces the 1-Lipschitz constraint on the classical critic.
     lambda_gp = 10 is applied at the call site.
 
-    Adapted from train_crystal.py — works on flat concatenated vectors
-    (data + labels), same as the crystal version.
+    Adapted for AC-WGAN: takes only data, ignores the diagnostic head.
     """
     alpha = torch.rand(real_samples.size(0), 1).to(device)
     interpolates = (
         (alpha * real_samples + (1 - alpha) * fake_samples).requires_grad_(True)
     )
-    interpolates_cond = torch.cat([interpolates, labels], dim=1)
-    d_interpolates = critic(interpolates_cond)
+    d_interpolates, _ = critic(interpolates)
 
     fake = torch.ones(real_samples.shape[0], 1).to(device).requires_grad_(False)
     gradients = autograd.grad(
