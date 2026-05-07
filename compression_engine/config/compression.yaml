@@ -1,0 +1,9 @@
+# Compression settings for TensorLy TT-SVD
+compression:
+  target_ratio: 0.90          # Target parameter reduction (e.g. 90% fewer parameters)
+  tt_ranks: [1, 8, 8, 1]      # Initial TT-ranks for the FC layers. (Adjusted iteratively)
+  accuracy_threshold: 0.99    # Minimum acceptable relative accuracy vs uncompressed
+  export_path: "synz_phantom.onnx"
+  
+model:
+  input_dim: 400              # 384 data + 16 labels

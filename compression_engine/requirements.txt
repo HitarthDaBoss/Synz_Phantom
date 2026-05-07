@@ -1,0 +1,9 @@
+torch>=2.0.0
+tensorly>=0.8.0
+tensorly-torch>=0.4.0
+onnx>=1.14.0
+onnxruntime>=1.17.0
+numpy>=1.24.0
+pyyaml>=6.0
+pandas>=2.0.0
+scikit-learn>=1.2.0
