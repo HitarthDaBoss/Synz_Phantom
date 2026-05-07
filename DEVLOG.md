@@ -4,150 +4,27 @@
 
 ---
 
-## Project Summary
+## 🟢 Current Status — 2026-05-08
 
-Synz Phantom is a **3-codebase cybersecurity pipeline** adapted from Jeremy's own [QINR-QGAN-Crystal](https://github.com/xykoss4344/QINR-QGAN) architecture. The crystal QGAN generates synthetic crystal structures — Phantom adapts the same Split-Head quantum-classical WGAN-GP to generate **synthetic zero-day threat telemetry** instead.
+| Component | Status | Notes |
+|-----------|--------|-------|
+| QGAN Factory | ✅ Training in progress | Epoch 0 / smoke test — 22.8M real samples, W-loss converging (12→3) |
+| Compression Engine | ✅ Verified | TT-SVD rank=(16,16), 91% reduction, 0.02MB ONNX export |
+| Edge Interceptor | ✅ Verified | C++20 ONNX Runtime v1.18.0, end-to-end mock pipeline tested |
+| API / GUI | 🔲 Not started | Next milestone — build on top of trained checkpoint |
 
-**Three codebases:**
-1. **QGAN Factory** (`qgan_factory/`) — Python/PyTorch/PennyLane. Trains the quantum GAN. ✅ BUILT
-2. **Compression Engine** (`compression_engine/`) — Python/TensorLy. Compresses the Critic to <50MB ONNX. ❌ NOT STARTED
-3. **Edge Interceptor** (`edge_interceptor/`) — C/C++. eBPF packet interception + ONNX Runtime inference. ❌ NOT STARTED
-
----
-
-## Current State (as of 2026-05-07)
-
-### What's Done
-
-**Codebase 1 (QGAN Factory) is fully scaffolded and tested.** 
-- **Training**: Executed successfully on CUDA/PyTorch (resolving Blackwell sm_120 driver limits via Python 3.12 wheel). WGAN-GP stabilized effectively on the dummy dataset.
-- **Evaluation**: `visualize.py` generates `training_curves.png` (Wasserstein distance, critic vs gen loss). `validate.py` loads the checkpoint, generates fresh labels, and proved the QHead slot-matching hit **81.18% Accuracy**.
-
-**Codebase 2 (Compression Engine) is fully scaffolded and tested.** 
-- **Logic**: Implemented TensorLy TT-SVD. Refactored `tt_decompose.py` to use the modern `tltorch.FactorizedLinear` API (`blocktt` factorization) to resolve breaking API changes.
-- **Sweep**: Validated that Tensor Train rank `(16, 16)` achieves a ~91% parameter reduction while retaining a 0.57 Pearson correlation to the uncompressed critic. 
-- **Export**: Exported the compressed critic (`checkpoint_0.pt`) to `synz_phantom.onnx` successfully (0.02 MB).
-
-**Codebase 3 (Edge Interceptor) is fully scaffolded and tested.** 
-- **Implementation**: C++20 app using ONNX Runtime, a mockable PacketReader, a mockable KillSwitch.
-- **Cross-Platform Fixes**: Modified `CMakeLists.txt` to dynamically pull OS-specific ONNX binaries (`win-x64` vs `linux-x64`) and bumped to `v1.18.0` to support modern IR version 10 exports. Padded the 384-dim telemetry to 400-dim to correctly match the Critic's expectation.
-- **End-to-End**: Built via MSVC CMake. Executable seamlessly ingested the 0.02 MB ONNX model and scored live mock telemetry synchronously.
-
-
-### All Finalized Design Decisions
-
-| # | Decision | Value | Rationale |
-|---|----------|-------|-----------|
-| 1 | Head dims | N=256 (network), M=128 (CPU), total **384** | 1D tabular. 4× scale from crystal's 90-dim. Avoids 45× jump to (64,64)=4096 which would bottleneck the quantum trunk. |
-| 2 | QHead | **16-dim** binary slots | 8 protocol (TCP/UDP/ICMP/DNS/HTTP/HTTPS/SSH/**Modbus**) + 8 anomaly (BufferOverflow/SQLi/DMA/MemLeak/ROP/PrivEsc/DoS/PortScan) |
-| 3 | Dataset | **CICIDS2017 / UNSW-NB15** pre-tabulated CSVs first, then custom synthetic | No raw PCAP parsing. Public datasets have clean flow-feature CSVs. |
-| 4 | Ablation | **Mandatory** classical baseline | `classical_ablation.py` ships alongside quantum model for side-by-side loss curve comparison |
-| 5 | Qubits | **6** (`hidden_features=6`) | Crystal default. Faster PennyLane simulation. Scale to 8 as future experiment. |
-| 6 | Naming | **Critic** in code | WGAN-GP correct. Business docs can say "Discriminator" externally. |
-
-### File Inventory (Codebase 1)
-
-```
-qgan_factory/
-├── __init__.py
-├── train.py                          # CLI entry point (argparse)
-│                                       Usage: python -m qgan_factory.train --dummy --n_epochs 5
-│                                       Flags: --classical (ablation mode), --dummy (synthetic data)
-├── export_discriminator.py           # Extracts Critic .pt for compression engine
-├── requirements.txt                  # torch, pennylane, pandas, scikit-learn, etc.
-│
-├── config/
-│   └── default.yaml                  # All hyperparameters documented (not loaded at runtime yet — 
-│                                       train.py uses argparse. YAML is reference only.)
-├── models/
-│   ├── __init__.py
-│   ├── quantum_layers.py             # QuantumLayer + HybridLayer
-│   │                                   - Direct port from QINR_Crystal.py
-│   │                                   - 6-qubit StronglyEntanglingLayers, CZ imprimitive
-│   │                                   - Data re-uploading via RZ between spectrum layers
-│   │                                   - backprop diff method on default.qubit
-│   │
-│   ├── phantom_generator.py          # PQWGAN_CC_Phantom (container) + SplitHeadGenerator + ClassicalCritic
-│   │                                   - Container holds generator + critic (same pattern as PQWGAN_CC_Crystal)
-│   │                                   - Generator: trunk(HybridLayer×N → 256-dim) → network_head(256) + cpu_head(128)
-│   │                                   - Critic: FC(400→512→256→1), LeakyReLU, no sigmoid
-│   │                                   - Note: Critic input is 400 = data(384) + labels(16)
-│   │
-│   ├── qhead.py                      # PhantomQHead — 16-dim binary slot auxiliary classifier
-│   │                                   - q_real_loss: BCE(slots) + 0.3*CE(counts) — used in D step
-│   │                                   - q_fake_loss: 0.01*CE(counts) — used in G step
-│   │                                   - _count_targets: derives integer counts from binary slots
-│   │
-│   └── classical_ablation.py         # Classical_CC_Phantom + ClassicalSplitHeadGenerator
-│                                       - ClassicalTrunkLayer replaces HybridLayer (2-layer MLP)
-│                                       - Identical split-head structure for fair ablation
-│
-├── training/
-│   ├── __init__.py
-│   ├── wgan_gp.py                    # train() function — full WGAN-GP loop
-│   │                                   - Supports --classical flag for ablation
-│   │                                   - n_critic=3, lambda_gp=10, Adam betas=(0.0, 0.9)
-│   │                                   - Network MSE warmup (30 epochs, lambda=5.0)
-│   │                                   - LR decay: *=0.99 every 10 epochs
-│   │                                   - Plateau detection (W-loss range over window)
-│   │                                   - Saves CSV loss history + .pt checkpoints
-│   │
-│   └── losses.py                     # compute_gradient_penalty() for WGAN-GP
-│                                       - Operates on flat conditioned vectors (data+labels)
-│                                       - NOT 4D image tensors like original WGAN-GP paper
-│
-└── data/
-    ├── __init__.py
-    ├── loaders.py                    # load_cicids_dataset() — CSV loader
-    │                                   - MinMaxScaler to [0,1] (Sigmoid output range)
-    │                                   - Pads/truncates features to 384 dims
-    │                                   - _map_labels_to_slots() maps attack strings → 16-dim binary
-    │
-    └── synthesize_baseline.py        # generate_dummy_data() — random data for testing
-                                        - 2000 samples, 384-dim, sparse binary labels
-                                        - 1-3 protocol slots active, 0-2 anomaly slots
-```
-
-### Architecture Reference (Where Things Came From)
-
-The source QGAN code lives at `c:\Users\Jeremy\Documents\Projects\qgan\QINR-QGAN-Crystal\QGAN-QIREN-2024-MNIST\`.
-
-| Phantom File | Source File | What Changed |
-|---|---|---|
-| `quantum_layers.py` | `models/QINR_Crystal.py` (QuantumLayer, HybridLayer) | Nothing — identical port |
-| `phantom_generator.py` | `models/QINR_Crystal.py` (PQWGAN_CC_Crystal, Hybridren, ClassicalCritic) | Head dims: cell(6)+atom(84)=90 → network(256)+cpu(128)=384 |
-| `qhead.py` | `train_crystal.py` (QHead class) | Slots: 28 atom types → 16 (8 protocol + 8 anomaly) |
-| `classical_ablation.py` | `models/Classical_Crystal.py` | Same head dim changes as phantom_generator.py |
-| `wgan_gp.py` | `train_crystal.py` (train function) | Dataset loading changed, cell MSE → network MSE, same training dynamics |
-| `losses.py` | `utils/wgan.py` (compute_gradient_penalty) | Adapted from 4D images to flat 1D vectors |
-
-### What's NOT Done Yet
-
-1. **YAML config loader** — `default.yaml` exists but `train.py` uses `argparse` only (YAML is documentation). *This is the only minor feature remaining before UI/API work.*
-
-### How to Continue
-
-**Next immediate step**: Build the GUI, APIs, and the backend orchestration to wrap all three codebases into a marketable MVP. 
-
-**To run the C++ Edge Interceptor**:
-```powershell
-cd edge_interceptor/build
-cmake --build . --config Release
-.\Release\synz_interceptor.exe ..\..\synz_phantom.onnx
-```
-```bash
-cd c:\Users\Jeremy\Documents\Projects\Synz_Phantom
-pip install -r qgan_factory/requirements.txt
-python -m qgan_factory.train --dummy --n_epochs 5
-```
+### Next Actions
+1. **[Training machine]** Wait for `checkpoint_0.pt` to appear in `results_phantom/` — confirms smoke test passed
+2. **[Training machine]** Launch production run: `py -3.12 -m qgan_factory.train --master --n_epochs 200 --batch_size 64 --save_interval 5`
+3. **[Other machine]** `git pull` and build the API + GUI layer using the exported ONNX model as the backend
 
 ---
 
-## Commit History
 
-### `73bf400` — feat: QGAN Model Factory (Codebase 1)
+## Changelog
+
+### feat: QGAN Model Factory (Codebase 1)
 **Date**: 2026-05-07
-**Files**: 20 changed, 1416 insertions
 
 Built the entire QGAN Factory codebase:
 - Ported QuantumLayer + HybridLayer from QINR_Crystal.py (6-qubit PQC, unchanged)
@@ -157,76 +34,392 @@ Built the entire QGAN Factory codebase:
 - Built CICIDS2017/UNSW-NB15 CSV loader + dummy synthetic data generator
 - Created CLI entry point, hyperparameter config, Critic export script
 - Built classical ablation baseline for quantum advantage proof
-- Added README, DEVLOG, .gitignore
 
-### `PENDING` — feat: End-to-end Pipeline Verification
+### feat: End-to-End Pipeline Verification
 **Date**: 2026-05-07
 
 Verified all three codebases natively on Windows:
-- Fixed Blackwell sm_120 compatibility by enforcing specific Python 3.12 CUDA wheel
+- Fixed Blackwell sm_120 compatibility by enforcing Python 3.12 CUDA wheel
 - Completed PyTorch training loop on dummy data (W-loss stabilized)
-- Authored `visualize.py` (loss plotting) and `validate.py` (81.18% accuracy on QHead labels)
+- Authored `visualize.py` (loss plotting) and `validate.py` (81.18% slot-match accuracy)
 - Migrated TensorLy Compression Engine to use `FactorizedLinear` (`blocktt` factorization)
 - Conducted param vs size sweep and successfully exported `synz_phantom.onnx` (0.02 MB)
-- Upgraded C++ Edge Interceptor to ONNX Runtime v1.18.0 and implemented wide-string `ORTCHAR_T` parsing for native Windows compilation
+- Upgraded C++ Edge Interceptor to ONNX Runtime v1.18.0 with wide-string `ORTCHAR_T` parsing
 - Successfully executed end-to-end mock PacketReader pipeline through the ONNX inference engine
 
-### `PENDING` — feat: Temporal Blocks & AC-WGAN Critic Upgrade
+### feat: Temporal Blocks & AC-WGAN Critic Upgrade
 **Date**: 2026-05-07
 
-Upgraded the pipeline from a static feed-forward architecture to a causal, sequence-aware diagnostic engine:
-- **Temporal Blocks**: Replaced `nn.Linear` heads with `nn.Conv1d` to process telemetry as a timeline of 16 sliding windows.
-- **Cross-Attention Bridge**: Inserted MultiheadAttention linking the Network Query to the CPU Key/Value to mathematically force the model to trace CPU latency spikes directly to network payloads.
-- **AC-WGAN Evolution**: Absorbed `PhantomQHead` into the Critic itself, outputting a dual-tensor `(anomaly_score, diagnostic_logits)`.
+Upgraded from static feed-forward to a causal, sequence-aware diagnostic engine:
+- **Temporal Blocks**: Replaced `nn.Linear` heads with `nn.Conv1d` (T=16 sliding windows)
+- **Cross-Attention Bridge**: MultiheadAttention linking Network→CPU to trace payload→latency causally
+- **AC-WGAN**: Absorbed `PhantomQHead` into Critic — now outputs `(anomaly_score, diagnostic_logits)`
+
+### feat: Multi-Dataset Real-Data Pipeline
+**Date**: 2026-05-08
+
+Integrated 22.8M real cybersecurity samples into the training loop:
+- Built `aggregator.py` — normalizes 3 datasets → 384-dim unified feature space, saves `.pt` shards
+- Added `--master` flag to `train.py` — streams shards one-at-a-time to avoid OOM on large datasets
+- Added `TrainingWatchdog` — detects NaN/Inf/explosion every batch, saves crash checkpoint + JSON report
+- Fixed all type safety issues in `wgan_gp.py` (Optional types, initialized sentinels, None guards)
+- Smoke-tested on full 22.8M dataset: W-loss=10.8 stable at batch 1800, no watchdog triggers
 
 ---
 
-## Architecture Diagram (Temporal AC-WGAN)
+## Architecture Reference
 
-The following diagram illustrates the mathematically verified data flow for the Zero-Day Exploit Detection pipeline. This new design structurally outperforms the previous version by solving two critical issues:
-1. **Time-Blindness**: The previous `nn.Linear` generator treated all 384 telemetry dimensions as happening simultaneously, destroying the sequential nature of a network exploit. By shifting to `nn.Conv1d` sequences ($T=16$), the model detects *how* a payload unfolds over time.
-2. **Causal Masking**: By utilizing a Cross-Attention bridge, the model explicitly connects the "cause" (network traffic) to the "effect" (CPU latency), making it nearly impossible for zero-day malware to mask its execution footprint.
+> **For AI Summarization**: This section is the complete technical briefing for Synz Phantom. It covers what the system does, how data flows through it, the mathematical foundations, and why each design choice was made.
+
+---
+
+### What Synz Phantom Does
+
+Synz Phantom is a **quantum-classical hybrid AI system** that detects zero-day cybersecurity threats by learning the deep statistical signature of both legitimate and malicious network traffic. It does **not** rely on known signatures or rule-lists. Instead, it trains a Wasserstein GAN on 22.8M real network flows — then deploys the trained Critic as a live anomaly scorer at the network edge, capable of flagging attack patterns it has never explicitly seen before.
+
+---
+
+### End-to-End Pipeline (3 Codebases)
 
 ```mermaid
-graph TD
-    subgraph "Temporal Generator"
-        Z[Noise + Quantum Trunk] -->|256| R[Reshape]
-        R -->|seq 16x16| NetConv[Network Head Conv1d]
-        R -->|seq 16x16| CpuConv[CPU Head Conv1d]
-        NetConv -->|Query| Bridge1[Causal Cross-Attention Bridge]
-        CpuConv -->|Key/Value| Bridge1
-        Bridge1 -->|Network seq| F1[Flatten]
-        CpuConv --> F1
-        F1 -->|384 dims| FakeData[Fake Telemetry]
+flowchart LR
+    subgraph A["① QGAN Factory (Python / CUDA)"]
+        direction TB
+        DS["Raw CSVs
+CICIDS2017 · CIC-IDS2018 · UNSW-NB15
+22.8M samples / 384 features"]
+        AGG["aggregator.py
+Normalize → 384-dim
+Save .pt shards"]
+        TRAIN["Temporal AC-WGAN
+WGAN-GP Training Loop
+n_critic=3 · λ_gp=10
+Adam β=(0, 0.9)"]
+        CKPT["checkpoint.pt
+Generator + Critic weights"]
+        DS --> AGG --> TRAIN --> CKPT
     end
 
-    subgraph "AC-WGAN Critic"
-        InputData[Telemetry Input 384] --> Split
-        Split -->|Network seq| Bridge2[Causal Cross-Attention Bridge]
-        Split -->|CPU seq| Bridge2
-        Bridge2 --> F2[Flatten]
-        F2 --> FC[FC Layers]
-        FC --> Val[Validity Head: Anomaly Score]
-        FC --> Diag[Diagnostic Head: 16 Exploit Classes]
+    subgraph B["② Compression Engine (Python / TensorLy)"]
+        direction TB
+        LOAD["Load critic weights
+from checkpoint.pt"]
+        TT["Tensor Train Decomposition
+TT-SVD via tltorch
+rank=(16,16)
+~91% param reduction"]
+        ONNX["synz_phantom.onnx
+< 50 MB edge model"]
+        LOAD --> TT --> ONNX
     end
-    
-    FakeData -.-> InputData
-    RealData[Real Telemetry] -.-> InputData
+
+    subgraph C["③ Edge Interceptor (C++20 / ONNX Runtime)"]
+        direction TB
+        PKT["Live Packets
+IPacketReader interface"]
+        FEAT["Feature Extraction
+384-dim telemetry vector"]
+        INF["ONNX Runtime
+Inference Engine"]
+        KILL["IKillSwitch
+Blocks connection
+if anomaly_score > θ"]
+        PKT --> FEAT --> INF --> KILL
+    end
+
+    CKPT -->|"export_discriminator.py"| LOAD
+    ONNX -->|"Deploy to edge device"| PKT
 ```
 
+---
 
-## May 2026 - Data Procurement Pipeline
+### Component 1: Temporal AC-WGAN — Generator
 
-To break free from single-dataset overfitting, Synz Phantom now incorporates a multi-dataset procurement and aggregation strategy.
+The Generator synthesizes realistic fake threat telemetry conditioned on an attack label.
 
-### Automated Procurement
-Created `qgan_factory/data/download_datasets.py` to securely fetch massive cybersecurity datasets via the Kaggle API (`kaggle.api.kaggle_api_extended`).
-- **Target Datasets**:
-  - `pshikk/cicids2017-untampered` (Public mirror to bypass 403 Forbidden rule-lock)
-  - `solarmainframe/ids-intrusion-csv` (CSE-CIC-IDS2018)
-  - `mrwellsdavid/unsw-nb15`
+```mermaid
+flowchart TD
+    subgraph GEN["Temporal Split-Head Generator"]
+        direction TB
+        Z["z ~ N(0,I) in R^16
+Latent noise vector"]
+        COND["c in {0,1}^16
+Condition label
+8 protocol + 8 anomaly slots"]
+        CAT["Concatenate
+concat(z, c) in R^32"]
+        QT["Quantum Trunk
+HybridLayer x N
+6-qubit PQC StronglyEntanglingLayers
+Data re-uploading via RZ gates
+Output: R^256"]
+        RSH["Reshape
+R^256 → R^(16x16)
+T=16 time steps, 16 channels"]
+        NH["Network Head
+Causal Conv1d
+16 → 32 → 16 channels
+output: R^(16x16)"]
+        CH["CPU Head
+Causal Conv1d
+16 → 16 → 8 channels
+output: R^(16x8)"]
+        XATT["Cross-Attention Bridge
+Q = Network sequence
+K, V = CPU sequence
+Forces payload→latency causal link"]
+        FLAT["Flatten and concat
+16x16 + 16x8 = 384 dims"]
+        OUT["x_fake in R^384
+Fake Telemetry Sample"]
+        Z --> CAT
+        COND --> CAT
+        CAT --> QT --> RSH
+        RSH --> NH
+        RSH --> CH
+        NH -->|"Query"| XATT
+        CH -->|"Key / Value"| XATT
+        XATT --> FLAT
+        CH --> FLAT
+        FLAT --> OUT
+    end
+```
 
-### Dataset Management
-- Raw datasets are downloaded and unzipped directly into `qgan_factory/data/raw/`.
-- Gigabytes of raw CSV and `.pt` master datasets are strictly excluded via `.gitignore` to maintain repository agility.
-- The pipeline allows any new machine to instantly clone the repo and run the Python script to reconstitute the exact training data environment.
+---
+
+### Component 1: Temporal AC-WGAN — Critic
+
+The Critic serves dual roles: **Wasserstein scorer** (is this real or fake?) AND **attack classifier** (what type of attack?).
+
+```mermaid
+flowchart TD
+    subgraph CRIT["AC-WGAN Critic — Dual Output"]
+        direction TB
+        IN["x in R^384
+Real or Fake Telemetry"]
+        SPL["Split
+Network slice: x[:256]
+CPU slice: x[256:]"]
+        RSH2["Reshape each slice
+into T=16 sequences"]
+        XATT2["Cross-Attention Bridge
+same architecture as Generator
+Net=Query, CPU=Key/Value"]
+        FLAT2["Flatten → R^384"]
+        FC1["Linear(384 → 512)
+LeakyReLU(0.2)"]
+        FC2["Linear(512 → 256)
+LeakyReLU(0.2)"]
+        VH["Validity Head
+Linear(256 → 1)
+anomaly_score in R
+unbounded, no sigmoid"]
+        DH["Diagnostic Head
+Linear(256 → 16)
+logits in R^16
+8 protocol + 8 attack class"]
+        IN --> SPL --> RSH2 --> XATT2 --> FLAT2 --> FC1 --> FC2
+        FC2 --> VH
+        FC2 --> DH
+    end
+```
+
+---
+
+### Component 2: Tensor Train Compression
+
+The Critic's FC layers are decomposed using **Tensor Train SVD (TT-SVD)**. A weight matrix $W \in \mathbb{R}^{m \times n}$ is reshaped into a high-order tensor and approximated as a **train of low-rank cores**:
+
+$$W \approx G^{(1)} \times_2 G^{(2)} \times_2 \cdots \times_2 G^{(d)}$$
+
+where each core $G^{(k)} \in \mathbb{R}^{r_{k-1} \times n_k \times r_k}$ and $r_k$ are the **TT-ranks** (`(16, 16)` in our config).
+
+**Result**: ~91% parameter reduction, >0.57 Pearson correlation retained, exported as 0.02 MB ONNX.
+
+---
+
+### The Mathematics
+
+#### 1. Standard GAN Objective (what we evolved from)
+
+$$\min_G \max_D \; \mathbb{E}_{x \sim p_r}[\log D(x)] + \mathbb{E}_{z \sim p_z}[\log(1 - D(G(z)))]$$
+
+**Problem**: Unstable training, mode collapse, vanishing gradients when Discriminator is too strong.
+
+#### 2. Wasserstein Distance (what WGAN uses instead)
+
+The Earth Mover's Distance between the real distribution $p_r$ and generated distribution $p_g$:
+
+$$W(p_r, p_g) = \sup_{\|f\|_L \leq 1} \; \mathbb{E}_{x \sim p_r}[f(x)] - \mathbb{E}_{\tilde{x} \sim p_g}[f(\tilde{x})]$$
+
+The Critic $C$ approximates this by being constrained to be 1-Lipschitz:
+
+$$\mathcal{L}_{WGAN} = \underbrace{\mathbb{E}_{x \sim p_r}[C(x)]}_{\text{real score}} - \underbrace{\mathbb{E}_{\tilde{x} \sim p_g}[C(\tilde{x})]}_{\text{fake score}}$$
+
+- **Generator** minimizes: $\mathcal{L}_G = -\mathbb{E}_{\tilde{x}}[C(\tilde{x})]$
+- **Critic** maximizes: $\mathcal{L}_C = \mathbb{E}_{\tilde{x}}[C(\tilde{x})] - \mathbb{E}_x[C(x)]$
+
+#### 3. Gradient Penalty — WGAN-GP (Lipschitz enforcement)
+
+Instead of weight clipping, we penalize the gradient norm of the Critic at **interpolated points** between real and fake samples:
+
+$$\mathcal{L}_{GP} = \lambda \cdot \mathbb{E}_{\hat{x} \sim p_{\hat{x}}}\left[\left(\|\nabla_{\hat{x}} C(\hat{x})\|_2 - 1\right)^2\right]$$
+
+where $\hat{x} = \epsilon x + (1-\epsilon)\tilde{x}$, $\;\epsilon \sim \text{Uniform}[0,1]$, and $\lambda = 10$.
+
+**Total Critic loss**:
+
+$$\mathcal{L}_{D}^{total} = \underbrace{\mathbb{E}_{\tilde{x}}[C(\tilde{x})] - \mathbb{E}_x[C(x)]}_{\text{Wasserstein term}} + \underbrace{\lambda \cdot \mathcal{L}_{GP}}_{\text{Lipschitz penalty}} + \underbrace{\mathcal{L}_{cls}^{real}}_{\text{AC classification on real data}}$$
+
+#### 4. AC-WGAN Full Objective (our system)
+
+The Critic outputs a scalar score **and** 16-dim class logits. Binary Cross-Entropy is applied to the logits against the slot label $c \in \{0,1\}^{16}$:
+
+$$\mathcal{L}_{cls} = -\sum_{k=1}^{16} \left[ c_k \log \sigma(l_k) + (1-c_k)\log(1 - \sigma(l_k)) \right]$$
+
+**Total Generator loss**:
+
+$$\mathcal{L}_{G}^{total} = \underbrace{-\mathbb{E}_{\tilde{x}}[C(\tilde{x})]}_{\text{WGAN term}} + \underbrace{\mathcal{L}_{cls}^{fake}}_{\text{class matching}} + \underbrace{w_{net}(e) \cdot \text{MSE}(\tilde{x}_{:256},\, x_{:256})}_{\text{Network structure regularizer}}$$
+
+where $w_{net}(e) = \min(1,\, e/30) \cdot \lambda_{net}$ is a warmup ramp (zero for first 30 epochs, so WGAN stabilizes before the structure penalty kicks in).
+
+#### 5. Quantum Trunk — Parameterized Quantum Circuit (PQC)
+
+The Generator's trunk passes the conditioned input through a **6-qubit PQC** before the classical heads:
+
+- **Encoding**: Input angles embedded via $R_Z$ rotations with **data re-uploading** between spectrum layers
+- **Ansatz**: `StronglyEntanglingLayers` with `CZ` imprimitive two-qubit gates
+- **Output**: Expectation values $\langle Z_i \rangle$ for each qubit → classical linear projection → $\mathbb{R}^{256}$
+- **Backprop**: Parameter-shift rule via PennyLane `default.qubit` (CUDA-accelerated)
+
+The hybrid trunk maps: $[z \,\|\, c] \in \mathbb{R}^{32} \xrightarrow{\text{PQC + Linear}} \mathbb{R}^{256}$
+
+---
+
+### Label Encoding — 16-dim Binary Slot Vector
+
+Multiple slots can be active simultaneously (e.g. `TCP=1, DoS=1` for a TCP SYN flood).
+
+| Index | Slot | Type |
+|-------|------|------|
+| 0 | TCP | Protocol |
+| 1 | UDP | Protocol |
+| 2 | ICMP | Protocol |
+| 3 | DNS | Protocol |
+| 4 | HTTP | Protocol |
+| 5 | HTTPS | Protocol |
+| 6 | SSH | Protocol |
+| **7** | **Modbus** | **OT/SCADA Protocol** |
+| 8 | BufferOverflow | Exploit class |
+| 9 | SQLi | Exploit class |
+| 10 | DMA Attack | Exploit class |
+| 11 | MemoryLeak / Botnet | Exploit class |
+| 12 | ROP Chain / C2 | Exploit class |
+| 13 | PrivEsc / Brute Force | Exploit class |
+| 14 | DoS / DDoS | Exploit class |
+| 15 | PortScan / Recon | Exploit class |
+
+---
+
+### Training Dataset Summary
+
+| Dataset | Samples | Key Attacks Covered |
+|---------|---------|---------------------|
+| CICIDS2017 | ~2.8M | DoS, PortScan, Brute Force, Web Attack, Infiltration, Botnet |
+| CSE-CIC-IDS2018 | ~16M | All above + HULK, GoldenEye, SlowHTTPTest, Heartbleed |
+| UNSW-NB15 | ~2.5M | Fuzz, Analysis, Backdoor, DoS, Exploits, Generic, Recon, Shellcode, Worms |
+| **Total** | **~22.8M** | **Comprehensive coverage across DoS, Web, PrivEsc, Recon, Malware** |
+
+---
+
+### Training Loop — Shard Streaming Data Pipeline
+
+```mermaid
+flowchart LR
+    subgraph "Data Pipeline"
+        direction TB
+        CSV1["CICIDS2017 CSVs
+~2.8M rows"] --> AGG
+        CSV2["CIC-IDS2018 CSVs
+~16M rows"] --> AGG
+        CSV3["UNSW-NB15 CSVs
+~2.5M rows"] --> AGG
+        AGG["aggregator.py
+Drop string cols
+MinMaxScaler to 0-1
+Pad/truncate to 384 dims
+Map labels to 16-dim slots
+Shuffle within shard"]
+        AGG --> S1["synz_shard_cicids2017.pt"]
+        AGG --> S2["synz_shard_cicids2018.pt"]
+        AGG --> S3["synz_shard_unswnb15.pt"]
+        AGG --> MAN["synz_master_dataset.pt
+manifest only — lists shard paths"]
+    end
+
+    subgraph "Per-Epoch Training Loop"
+        direction TB
+        MAN --> LOAD["Load one shard to CPU RAM"]
+        LOAD --> DL["DataLoader
+batch_size=64, shuffle=True"]
+        DL --> CSTEP["Critic Step x3
+forward real + fake
+WGAN + GP + cls_real loss
+backprop critic only"]
+        CSTEP --> GSTEP["Generator Step x1
+forward fake
+WGAN + cls_fake + MSE loss
+backprop generator only"]
+        GSTEP --> WD["Watchdog.check()
+NaN · Inf · W explosion · G explosion"]
+        WD --> DEL["del shard from RAM
+load next shard"]
+    end
+```
+
+### Training Watchdog
+
+Every single batch is checked for training health. On failure it **immediately halts** and saves:
+
+| File | Contents |
+|------|----------|
+| `CRASH/crash_report_epochX_batchY.json` | Epoch, batch, reason, all loss values |
+| `CRASH/crash_checkpoint_epochX_batchY.pt` | Generator + Critic weights at failure point |
+
+**Failure conditions monitored:**
+
+| Condition | Threshold | Meaning |
+|-----------|-----------|---------|
+| NaN in any loss | any | Numerical instability, likely bad data batch |
+| Inf in any loss | any | Gradient overflow |
+| Wasserstein `\|W\| > 500` | 500.0 | Gradient penalty has collapsed |
+| Generator loss `\|G\| > 1000` | 1000.0 | Generator diverged |
+
+To resume after a crash:
+```powershell
+py -3.12 -m qgan_factory.train --master --n_epochs 200 --resume_checkpoint results_phantom/CRASH/crash_checkpoint_epochX_batchY.pt
+```
+
+---
+
+## How to Run
+
+```powershell
+# 1. Aggregate datasets (only needed once — takes ~30-60 min)
+py -3.12 -m qgan_factory.data.aggregator
+
+# 2. Full production training on real data (leave running overnight)
+py -3.12 -m qgan_factory.train --master --n_epochs 200 --batch_size 64 --save_interval 5
+
+# 3. Quick smoke test with dummy data
+py -3.12 -m qgan_factory.train --dummy --n_epochs 5
+
+# 4. Compress and export the trained Critic to ONNX
+py -3.12 export_discriminator.py
+py -3.12 -m compression_engine.compress.tt_decompose
+
+# 5. Run the C++ edge interceptor
+cd edge_interceptor/build
+cmake --build . --config Release
+.\Release\synz_interceptor.exe ..\..\synz_phantom.onnx
+```

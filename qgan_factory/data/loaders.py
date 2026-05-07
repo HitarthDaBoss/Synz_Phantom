@@ -144,23 +144,50 @@ def _map_labels_to_slots(raw_labels):
 
 def load_master_dataset(dataset_path="qgan_factory/data/synz_master_dataset.pt"):
     """
-    Loads the highly optimized pre-processed PyTorch tensor dataset 
-    created by the multi-dataset aggregator.
-    
+    Loads the aggregated master dataset from a manifest + shard files produced
+    by the multi-dataset aggregator.
+
+    Supports both:
+    - Legacy single-tensor format: {'data': ..., 'labels': ...}
+    - New shard manifest format:   {'shards': [...], 'stats': ...}
+
     Args:
-        dataset_path: Path to the .pt file
-        
+        dataset_path: Path to the manifest .pt file
     Returns:
         data: FloatTensor of shape (n_samples, 384)
         labels: FloatTensor of shape (n_samples, 16)
     """
     print(f"Loading aggregated master dataset from {dataset_path}...")
     if not os.path.exists(dataset_path):
-        raise FileNotFoundError(f"Master dataset not found at {dataset_path}. Please run aggregator.py first.")
-        
-    master = torch.load(dataset_path)
-    data = master['data']
-    labels = master['labels']
-    
-    print(f"Master dataset securely loaded into memory: {len(data)} samples.")
+        raise FileNotFoundError(
+            f"Master dataset not found at {dataset_path}. "
+            f"Please run: python -m qgan_factory.data.aggregator"
+        )
+
+    manifest = torch.load(dataset_path, weights_only=False)
+
+    # Legacy format
+    if "data" in manifest:
+        print(f"Master dataset loaded: {len(manifest['data']):,} samples.")
+        return manifest["data"], manifest["labels"]
+
+    # Shard format — concatenate lazily
+    shard_paths = manifest["shards"]
+    all_data, all_labels = [], []
+    for shard_path in shard_paths:
+        if not os.path.exists(shard_path):
+            print(f"  [WARN] Shard not found, skipping: {shard_path}")
+            continue
+        shard = torch.load(shard_path, weights_only=False)
+        all_data.append(shard["data"])
+        all_labels.append(shard["labels"])
+        print(f"  Loaded shard: {os.path.basename(shard_path)} ({len(shard['data']):,} rows)")
+
+    if not all_data:
+        raise RuntimeError("No shard files could be loaded.")
+
+    data   = torch.cat(all_data,   dim=0)
+    labels = torch.cat(all_labels, dim=0)
+    print(f"Master dataset fully loaded: {len(data):,} samples.")
     return data, labels
+

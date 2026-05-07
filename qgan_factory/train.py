@@ -2,9 +2,19 @@
 Synz Phantom — QGAN Model Factory CLI
 
 Usage:
-  python -m qgan_factory.train --n_epochs 5 --dummy          # Quick test with synthetic data
-  python -m qgan_factory.train --dataset_path path/to.csv     # Train on CICIDS2017/UNSW-NB15
-  python -m qgan_factory.train --classical --n_epochs 100     # Classical ablation run
+  python -m qgan_factory.train --dummy --n_epochs 5
+      Quick test with synthetic data
+
+  python -m qgan_factory.train --master
+      Train on the full aggregated dataset (CICIDS2017 + CIC-IDS2018 + UNSW-NB15)
+      Shard manifest must exist at: qgan_factory/data/synz_master_dataset.pt
+      Run aggregator first: python -m qgan_factory.data.aggregator
+
+  python -m qgan_factory.train --dataset_path path/to.csv
+      Train on a single CICIDS2017/UNSW-NB15 CSV
+
+  python -m qgan_factory.train --classical --master --n_epochs 200
+      Classical ablation run on the full dataset
 """
 
 import os
@@ -21,7 +31,17 @@ def main():
     # Data
     parser.add_argument(
         "--dataset_path", type=str, default="datasets/cicids2017.csv",
-        help="Path to CICIDS2017 / UNSW-NB15 CSV dataset",
+        help="Path to a single CICIDS2017 / UNSW-NB15 CSV dataset",
+    )
+    parser.add_argument(
+        "--master", action="store_true",
+        help="Train on the full aggregated master dataset (CICIDS2017+CIC-IDS2018+UNSW-NB15). "
+             "Manifest must exist at qgan_factory/data/synz_master_dataset.pt. "
+             "Run aggregator first if missing.",
+    )
+    parser.add_argument(
+        "--master_path", type=str, default="qgan_factory/data/synz_master_dataset.pt",
+        help="Path to the shard manifest file (default: qgan_factory/data/synz_master_dataset.pt)",
     )
     parser.add_argument(
         "--dummy", action="store_true",
