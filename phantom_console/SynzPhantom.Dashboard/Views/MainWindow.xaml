@@ -1,0 +1,129 @@
+<Window x:Class="SynzPhantom.Dashboard.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:SynzPhantom.Dashboard.ViewModels"
+        xmlns:views="clr-namespace:SynzPhantom.Dashboard.Views"
+        Title="Synz Phantom — Quantum Threat Detection Console"
+        Width="1400" Height="900"
+        MinWidth="1100" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BackgroundBrush}"
+        Closing="Window_Closing">
+
+    <Window.DataContext>
+        <vm:MainViewModel />
+    </Window.DataContext>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ═══ SIDEBAR ═══════════════════════════════════════════════ -->
+        <Border Grid.Column="0"
+                Background="{StaticResource SidebarGradientBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Logo / Brand -->
+                <StackPanel Grid.Row="0" Margin="16,20,16,8">
+                    <TextBlock FontSize="22" FontWeight="Bold"
+                               FontFamily="{StaticResource PrimaryFont}">
+                        <Run Text="SYNZ " Foreground="{StaticResource TextPrimaryBrush}" />
+                        <Run Text="PHANTOM" Foreground="{StaticResource AccentCyanBrush}" />
+                    </TextBlock>
+                    <TextBlock Text="Quantum Threat Detection"
+                               Style="{StaticResource CaptionText}"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+
+                <Separator Grid.Row="1" Margin="16,4" />
+
+                <!-- Navigation -->
+                <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                    <RadioButton Style="{StaticResource NavButton}"
+                                 Content="◉  LIVE MONITOR"
+                                 IsChecked="{Binding CurrentView, Converter={StaticResource NavConverter}, ConverterParameter=LiveMonitor}"
+                                 Command="{Binding NavigateToCommand}"
+                                 CommandParameter="LiveMonitor" />
+
+                    <RadioButton Style="{StaticResource NavButton}"
+                                 Content="◉  TRAINING CURVES"
+                                 IsChecked="{Binding CurrentView, Converter={StaticResource NavConverter}, ConverterParameter=Training}"
+                                 Command="{Binding NavigateToCommand}"
+                                 CommandParameter="Training" />
+
+                    <RadioButton Style="{StaticResource NavButton}"
+                                 Content="◉  DIAGNOSTICS"
+                                 IsChecked="{Binding CurrentView, Converter={StaticResource NavConverter}, ConverterParameter=Diagnostics}"
+                                 Command="{Binding NavigateToCommand}"
+                                 CommandParameter="Diagnostics" />
+
+                    <RadioButton Style="{StaticResource NavButton}"
+                                 Content="◉  MODEL INFO"
+                                 IsChecked="{Binding CurrentView, Converter={StaticResource NavConverter}, ConverterParameter=ModelInfo}"
+                                 Command="{Binding NavigateToCommand}"
+                                 CommandParameter="ModelInfo" />
+                </StackPanel>
+
+                <!-- Status Footer -->
+                <StackPanel Grid.Row="3" Margin="16,0,16,16">
+                    <Separator Margin="0,0,0,8" />
+
+                    <!-- Connection status indicator -->
+                    <StackPanel Orientation="Horizontal" Margin="0,4">
+                        <Ellipse Width="8" Height="8"
+                                 Fill="{StaticResource AccentAmberBrush}"
+                                 Margin="0,0,8,0"
+                                 VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding StatusText}"
+                                   Style="{StaticResource CaptionText}" />
+                    </StackPanel>
+
+                    <TextBlock Text="v0.1.0 · .NET 9.0"
+                               Style="{StaticResource CaptionText}"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ═══ CONTENT AREA ═══════════════════════════════════════════ -->
+        <Grid Grid.Column="1" Margin="0">
+            <!-- Live Monitor View -->
+            <views:LiveMonitorView DataContext="{Binding LiveMonitorVM}"
+                                    Visibility="{Binding DataContext.CurrentView,
+                                        RelativeSource={RelativeSource AncestorType=Window},
+                                        Converter={StaticResource ViewVisConverter},
+                                        ConverterParameter=LiveMonitor}" />
+
+            <!-- Training View -->
+            <views:TrainingView DataContext="{Binding TrainingVM}"
+                                 Visibility="{Binding DataContext.CurrentView,
+                                     RelativeSource={RelativeSource AncestorType=Window},
+                                     Converter={StaticResource ViewVisConverter},
+                                     ConverterParameter=Training}" />
+
+            <!-- Diagnostics View -->
+            <views:DiagnosticsView DataContext="{Binding DiagnosticsVM}"
+                                    Visibility="{Binding DataContext.CurrentView,
+                                        RelativeSource={RelativeSource AncestorType=Window},
+                                        Converter={StaticResource ViewVisConverter},
+                                        ConverterParameter=Diagnostics}" />
+
+            <!-- Model Info View -->
+            <views:ModelInfoView DataContext="{Binding ModelInfoVM}"
+                                  Visibility="{Binding DataContext.CurrentView,
+                                      RelativeSource={RelativeSource AncestorType=Window},
+                                      Converter={StaticResource ViewVisConverter},
+                                      ConverterParameter=ModelInfo}" />
+        </Grid>
+    </Grid>
+</Window>

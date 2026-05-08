@@ -1,0 +1,282 @@
+<UserControl x:Class="SynzPhantom.Dashboard.Views.TrainingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             Background="Transparent">
+
+    <Grid Margin="24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ═══ HEADER ════════════════════════════════════════════════ -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0" Text="TRAINING CURVES"
+                       Style="{StaticResource HeaderText}" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="📂  LOAD CSV"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding LoadCsvCommand}"
+                        Margin="0,0,8,0" />
+                <Button Content="↻  WATCH"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding ToggleWatchCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- ═══ 2×2 CHART GRID ═══════════════════════════════════════ -->
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="16" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Chart 1: Wasserstein Distance -->
+            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource GlassCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock Text="WASSERSTEIN DISTANCE"
+                                   Style="{StaticResource SubheaderText}" />
+                        <TextBlock Style="{StaticResource CaptionText}">
+                            <Run Text="Best: " />
+                            <Run Text="{Binding BestWasserstein, StringFormat='{}{0:F4}', Mode=OneWay}"
+                                 Foreground="{StaticResource AccentGreenBrush}" />
+                        </TextBlock>
+                    </StackPanel>
+
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding WassersteinSeries}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Rectangle Fill="#FF3B82F6" Opacity="0.7"
+                                           VerticalAlignment="Bottom"
+                                           Margin="0,0,1,0">
+                                    <Rectangle.Height>
+                                        <MultiBinding Converter="{StaticResource ChartBarHeight}">
+                                            <Binding Path="Y" />
+                                            <Binding Path="DataContext.WassersteinSeries"
+                                                     RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                        </MultiBinding>
+                                    </Rectangle.Height>
+                                </Rectangle>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </Border>
+
+            <!-- Chart 2: Critic vs Generator Loss -->
+            <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource GlassCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock Text="CRITIC vs GENERATOR LOSS"
+                                   Style="{StaticResource SubheaderText}" />
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="#FFEF4444" Margin="0,0,4,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Critic " Style="{StaticResource CaptionText}" />
+                            <Ellipse Width="8" Height="8" Fill="#FF22C55E" Margin="8,0,4,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Generator" Style="{StaticResource CaptionText}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1">
+                        <ItemsControl ItemsSource="{Binding CriticLossSeries}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Rectangle Fill="#FFEF4444" Opacity="0.5"
+                                               VerticalAlignment="Bottom" Margin="0,0,1,0">
+                                        <Rectangle.Height>
+                                            <MultiBinding Converter="{StaticResource ChartBarHeight}">
+                                                <Binding Path="Y" />
+                                                <Binding Path="DataContext.CriticLossSeries"
+                                                         RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            </MultiBinding>
+                                        </Rectangle.Height>
+                                    </Rectangle>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl ItemsSource="{Binding GeneratorLossSeries}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Rectangle Fill="#FF22C55E" Opacity="0.4"
+                                               VerticalAlignment="Bottom" Margin="0,0,1,0">
+                                        <Rectangle.Height>
+                                            <MultiBinding Converter="{StaticResource ChartBarHeight}">
+                                                <Binding Path="Y" />
+                                                <Binding Path="DataContext.GeneratorLossSeries"
+                                                         RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            </MultiBinding>
+                                        </Rectangle.Height>
+                                    </Rectangle>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Chart 3: AC-WGAN Classification Loss -->
+            <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource GlassCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock Text="AC-WGAN CLASSIFICATION LOSS"
+                                   Style="{StaticResource SubheaderText}" />
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="#FFFF8C42" Margin="0,0,4,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Real " Style="{StaticResource CaptionText}" />
+                            <Ellipse Width="8" Height="8" Fill="#FF9B59FF" Margin="8,0,4,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Fake" Style="{StaticResource CaptionText}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1">
+                        <ItemsControl ItemsSource="{Binding DiagRealSeries}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Rectangle Fill="#FFFF8C42" Opacity="0.6"
+                                               VerticalAlignment="Bottom" Margin="0,0,1,0">
+                                        <Rectangle.Height>
+                                            <MultiBinding Converter="{StaticResource ChartBarHeight}">
+                                                <Binding Path="Y" />
+                                                <Binding Path="DataContext.DiagRealSeries"
+                                                         RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            </MultiBinding>
+                                        </Rectangle.Height>
+                                    </Rectangle>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl ItemsSource="{Binding DiagFakeSeries}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Rectangle Fill="#FF9B59FF" Opacity="0.4"
+                                               VerticalAlignment="Bottom" Margin="0,0,1,0">
+                                        <Rectangle.Height>
+                                            <MultiBinding Converter="{StaticResource ChartBarHeight}">
+                                                <Binding Path="Y" />
+                                                <Binding Path="DataContext.DiagFakeSeries"
+                                                         RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            </MultiBinding>
+                                        </Rectangle.Height>
+                                    </Rectangle>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Chart 4: Network Structure MSE -->
+            <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource GlassCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="NETWORK STRUCTURE MSE"
+                               Style="{StaticResource SubheaderText}"
+                               Margin="0,0,0,8" />
+
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding NetworkMseSeries}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Rectangle Fill="#FF8B5CF6" Opacity="0.6"
+                                           VerticalAlignment="Bottom" Margin="0,0,1,0">
+                                    <Rectangle.Height>
+                                        <MultiBinding Converter="{StaticResource ChartBarHeight}">
+                                            <Binding Path="Y" />
+                                            <Binding Path="DataContext.NetworkMseSeries"
+                                                     RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                        </MultiBinding>
+                                    </Rectangle.Height>
+                                </Rectangle>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ═══ STATUS BAR ════════════════════════════════════════════ -->
+        <Border Grid.Row="2" Style="{StaticResource GlassCard}" Margin="0,16,0,0" Padding="16,8">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource CaptionText}">
+                    <Run Text="Epochs: " />
+                    <Run Text="{Binding TotalEpochs, Mode=OneWay}"
+                         Foreground="{StaticResource AccentCyanBrush}" />
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource CaptionText}" Margin="24,0,0,0">
+                    <Run Text="D Loss: " />
+                    <Run Text="{Binding LatestDLoss, StringFormat='{}{0:F4}', Mode=OneWay}"
+                         Foreground="{StaticResource AccentRedBrush}" />
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource CaptionText}" Margin="24,0,0,0">
+                    <Run Text="G Loss: " />
+                    <Run Text="{Binding LatestGLoss, StringFormat='{}{0:F4}', Mode=OneWay}"
+                         Foreground="{StaticResource AccentGreenBrush}" />
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource CaptionText}" Margin="24,0,0,0"
+                           Text="{Binding StatusText}" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

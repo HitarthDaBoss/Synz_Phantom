@@ -42,5 +42,15 @@ edge_interceptor/build/
 *.d
 compile_commands.json
 
+# C# / .NET Build
+bin/
+obj/
+*.user
+*.suo
+*.DotSettings
+packages/
+*.nupkg
+TestResults/
+
 # Logs
 *.log

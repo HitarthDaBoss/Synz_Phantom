@@ -11,17 +11,29 @@
 | QGAN Factory | ✅ Training in progress | Epoch 0 / smoke test — 22.8M real samples, W-loss converging (12→3) |
 | Compression Engine | ✅ Verified | TT-SVD rank=(16,16), 91% reduction, 0.02MB ONNX export |
 | Edge Interceptor | ✅ Verified | C++20 ONNX Runtime v1.18.0, end-to-end mock pipeline tested |
-| API / GUI | 🔲 Not started | Next milestone — build on top of trained checkpoint |
+| Phantom Console | ✅ Verified | C# WPF dashboard, ONNX inference API, demo mode live |
 
 ### Next Actions
 1. **[Training machine]** Wait for `checkpoint_0.pt` to appear in `results_phantom/` — confirms smoke test passed
 2. **[Training machine]** Launch production run: `py -3.12 -m qgan_factory.train --master --n_epochs 200 --batch_size 64 --save_interval 5`
-3. **[Other machine]** `git pull` and build the API + GUI layer using the exported ONNX model as the backend
+3. **[Dashboard]** Point Phantom Console at real `synz_phantom.onnx` for live ONNX inference (currently running in demo/simulated mode)
+4. **[Hardware]** Begin hardware interceptor development — connect C++ edge interceptor to C# dashboard via named pipe / TCP
 
 ---
 
 
 ## Changelog
+
+### feat: Phantom Console — C# API + WPF Dashboard (Codebase 4)
+**Date**: 2026-05-08
+
+Built the complete C# visualization and API layer:
+- **SynzPhantom.Core** — .NET 9.0 class library: ONNX Runtime inference engine, 384-dim telemetry data contracts, 16-slot diagnostic decoder, training CSV parser with FileSystemWatcher live reload, simulated packet feed (70/20/10 benign/suspicious/hostile distribution)
+- **SynzPhantom.Dashboard** — WPF desktop app: dark cybersecurity theme (deep navy + cyan phantom glow), 4-view sidebar navigation (Live Monitor, Training Curves, Diagnostics, Model Info), real-time anomaly score gauge, rolling score timeline, virtualized event log DataGrid, 16-slot bar chart breakdown, active protocol/exploit panels, ONNX model metadata display
+- **Demo mode**: Runs without ONNX model using simulated telemetry + feature-magnitude-based scoring — fully functional for presentations
+- **ONNX integration**: PhantomInferenceEngine wraps Microsoft.ML.OnnxRuntime, accepts `float[1,384]` input, outputs dual-head (anomaly_score + 16 diagnostic logits), thread-safe via session locking
+- **Data contracts**: TelemetryEvent mirrors C++ struct (common.h), AnomalyResult includes threat level classification (Normal→Critical), DiagnosticSlot maps all 16 binary label slots from the QGAN Factory
+- **Build verified**: `dotnet build` — 0 errors, `dotnet run` — WPF window launches and streams live simulated telemetry
 
 ### feat: QGAN Model Factory (Codebase 1)
 **Date**: 2026-05-07
@@ -422,4 +434,10 @@ py -3.12 -m compression_engine.compress.tt_decompose
 cd edge_interceptor/build
 cmake --build . --config Release
 .\Release\synz_interceptor.exe ..\..\synz_phantom.onnx
+
+# 6. Run the C# Phantom Console (WPF Dashboard)
+cd phantom_console
+dotnet build SynzPhantom.sln
+dotnet run --project SynzPhantom.Dashboard
 ```
+

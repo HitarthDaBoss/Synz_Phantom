@@ -1,0 +1,142 @@
+<UserControl x:Class="SynzPhantom.Dashboard.Views.ModelInfoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+
+    <Grid Margin="24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ═══ HEADER ════════════════════════════════════════════════ -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0" Text="MODEL INFO"
+                       Style="{StaticResource HeaderText}" />
+
+            <Button Grid.Column="1" Content="🔄  LOAD MODEL"
+                    Style="{StaticResource PrimaryButton}"
+                    Command="{Binding LoadModelInfoCommand}" />
+        </Grid>
+
+        <!-- ═══ MODEL METADATA ════════════════════════════════════════ -->
+        <Grid Grid.Row="1" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- File Info -->
+            <Border Grid.Column="0" Style="{StaticResource GlassCard}">
+                <StackPanel>
+                    <TextBlock Text="FILE INFO" Style="{StaticResource SubheaderText}" Margin="0,0,0,12" />
+
+                    <TextBlock Style="{StaticResource CaptionText}" Text="Path" />
+                    <TextBlock Style="{StaticResource MonoText}" Text="{Binding FilePath}"
+                               TextWrapping="Wrap" Margin="0,2,0,8" />
+
+                    <TextBlock Style="{StaticResource CaptionText}" Text="File Size" />
+                    <TextBlock Style="{StaticResource MonoText}" Text="{Binding FileSize}"
+                               FontSize="18" Margin="0,2,0,8" />
+
+                    <TextBlock Style="{StaticResource CaptionText}" Text="Last Modified" />
+                    <TextBlock Style="{StaticResource MonoText}" Text="{Binding LastModified}"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Tensor Info -->
+            <Border Grid.Column="2" Style="{StaticResource GlassCard}">
+                <StackPanel>
+                    <TextBlock Text="TENSOR INFO" Style="{StaticResource SubheaderText}" Margin="0,0,0,12" />
+
+                    <TextBlock Style="{StaticResource CaptionText}" Text="Input Names" />
+                    <TextBlock Style="{StaticResource MonoText}" Text="{Binding InputNames}"
+                               Margin="0,2,0,8" />
+
+                    <TextBlock Style="{StaticResource CaptionText}" Text="Output Names" />
+                    <TextBlock Style="{StaticResource MonoText}" Text="{Binding OutputNames}"
+                               Margin="0,2,0,8" />
+
+                    <TextBlock Style="{StaticResource CaptionText}" Text="Execution Provider" />
+                    <TextBlock FontSize="18" Margin="0,2,0,0"
+                               FontFamily="{StaticResource MonoFont}"
+                               Foreground="{StaticResource AccentGreenBrush}"
+                               Text="{Binding ExecutionProvider}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Pipeline Summary -->
+            <Border Grid.Column="4" Style="{StaticResource GlassCard}">
+                <StackPanel>
+                    <TextBlock Text="PIPELINE" Style="{StaticResource SubheaderText}" Margin="0,0,0,12" />
+
+                    <StackPanel Margin="0,4">
+                        <TextBlock Style="{StaticResource CaptionText}" Text="Input Dimension" />
+                        <TextBlock Style="{StaticResource MonoText}" Text="384-dim (256 network + 128 CPU)"
+                                   FontSize="13" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,4">
+                        <TextBlock Style="{StaticResource CaptionText}" Text="Output" />
+                        <TextBlock Style="{StaticResource MonoText}"
+                                   Text="anomaly_score + 16 diagnostic logits"
+                                   FontSize="13" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,4">
+                        <TextBlock Style="{StaticResource CaptionText}" Text="Kill-Switch Threshold" />
+                        <TextBlock FontSize="18"
+                                   FontFamily="{StaticResource MonoFont}"
+                                   Foreground="{StaticResource AccentRedBrush}"
+                                   Text="0.95" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,4">
+                        <TextBlock Style="{StaticResource CaptionText}" Text="Compression" />
+                        <TextBlock Style="{StaticResource MonoText}"
+                                   Text="TT-SVD rank=(16,16) · ~91% reduction"
+                                   FontSize="13" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ═══ ARCHITECTURE DIAGRAM ══════════════════════════════════ -->
+        <Border Grid.Row="2" Style="{StaticResource GlassCard}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="ARCHITECTURE OVERVIEW"
+                           Style="{StaticResource SubheaderText}" Margin="0,0,0,12" />
+
+                <Border Grid.Row="1" Background="{StaticResource SurfaceElevatedBrush}"
+                        CornerRadius="8" Padding="24,16">
+                    <TextBlock Text="{Binding ArchitectureSummary}"
+                               FontFamily="{StaticResource MonoFont}"
+                               FontSize="12"
+                               Foreground="{StaticResource AccentCyanBrush}"
+                               TextWrapping="Wrap"
+                               LineHeight="20" />
+                </Border>
+
+                <TextBlock Grid.Row="2" Text="{Binding StatusText}"
+                           Style="{StaticResource CaptionText}"
+                           Margin="0,8,0,0" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

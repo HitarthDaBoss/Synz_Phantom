@@ -1,0 +1,258 @@
+<UserControl x:Class="SynzPhantom.Dashboard.Views.LiveMonitorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             xmlns:conv="clr-namespace:SynzPhantom.Dashboard.Converters"
+             Background="Transparent">
+
+    <UserControl.Resources>
+        <conv:ScoreToColorConverter x:Key="ScoreColor" />
+        <conv:ThreatLevelToColorConverter x:Key="ThreatColor" />
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
+    </UserControl.Resources>
+
+    <Grid Margin="24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ═══ HEADER ════════════════════════════════════════════════ -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0" Text="LIVE MONITOR"
+                       Style="{StaticResource HeaderText}" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="▶  START"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding StartCommand}"
+                        Margin="0,0,8,0" />
+                <Button Content="■  STOP"
+                        Style="{StaticResource DangerButton}"
+                        Command="{Binding StopCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- ═══ STATUS CARDS ══════════════════════════════════════════ -->
+        <Grid Grid.Row="1" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="200" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Anomaly Score Card -->
+            <Border Grid.Column="0" Style="{StaticResource GlassCard}">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="ANOMALY SCORE"
+                               Style="{StaticResource CaptionText}"
+                               HorizontalAlignment="Center" />
+
+                    <TextBlock Text="{Binding CurrentScoreText}"
+                               Style="{StaticResource BigNumber}"
+                               HorizontalAlignment="Center"
+                               Margin="0,8"
+                               Foreground="{Binding CurrentScore, Converter={StaticResource ScoreColor}}" />
+
+                    <Border CornerRadius="4" Padding="12,4"
+                            HorizontalAlignment="Center"
+                            Background="{Binding CurrentThreatLevel, Converter={StaticResource ThreatColor}}"
+                            Opacity="0.2">
+                        <TextBlock Text="{Binding ThreatLevelText}"
+                                   FontSize="12" FontWeight="Bold"
+                                   Foreground="{Binding CurrentThreatLevel, Converter={StaticResource ThreatColor}}"
+                                   HorizontalAlignment="Center" />
+                    </Border>
+
+                    <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center"
+                               Style="{StaticResource CaptionText}">
+                        <Run Text="Latency: " />
+                        <Run Text="{Binding InferenceLatencyMs, StringFormat='{}{0:F1}ms'}"
+                             Foreground="{StaticResource AccentCyanBrush}" />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <!-- Active Slots + Timeline Area -->
+            <Border Grid.Column="2" Style="{StaticResource GlassCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="ANOMALY SCORE TIMELINE"
+                               Style="{StaticResource CaptionText}" Margin="0,0,0,4" />
+
+                    <!-- Score Timeline Chart Placeholder -->
+                    <Border Grid.Row="1" Background="{StaticResource SurfaceElevatedBrush}"
+                            CornerRadius="6" MinHeight="120">
+                        <Grid>
+                            <!-- Simple visual indicator using ItemsControl -->
+                            <ItemsControl ItemsSource="{Binding ScoreTimeline}" Margin="4">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas ClipToBounds="True" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+
+                            <!-- Threshold line indicator -->
+                            <TextBlock Text="━━━ threshold 0.95"
+                                       Style="{StaticResource CaptionText}"
+                                       Foreground="{StaticResource AccentRedBrush}"
+                                       Opacity="0.6"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Top"
+                                       Margin="0,8,12,0" />
+
+                            <!-- Rolling score visualization using rectangles -->
+                            <ItemsControl ItemsSource="{Binding ScoreTimeline}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Rows="1" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Rectangle Fill="{Binding Score, Converter={StaticResource ScoreColor}}"
+                                                   Opacity="0.7"
+                                                   VerticalAlignment="Bottom"
+                                                   Height="{Binding Score, Converter={StaticResource ScoreToHeight}}"
+                                                   Margin="0,0,0,0" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </Border>
+
+                    <!-- Active Slots -->
+                    <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource CaptionText}">
+                            <Run Text="ACTIVE SLOTS: " />
+                            <Run Text="{Binding ActiveSlotsSummary, Mode=OneWay}"
+                                 Foreground="{StaticResource AccentCyanBrush}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Stats Card -->
+            <Border Grid.Column="4" Style="{StaticResource GlassCard}">
+                <StackPanel>
+                    <TextBlock Text="STATISTICS"
+                               Style="{StaticResource CaptionText}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,12" />
+
+                    <StackPanel Margin="0,4">
+                        <TextBlock Style="{StaticResource CaptionText}" Text="Events/sec" />
+                        <TextBlock Style="{StaticResource MonoText}"
+                                   Text="{Binding EventsPerSecond}"
+                                   FontSize="18" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,4">
+                        <TextBlock Style="{StaticResource CaptionText}" Text="Total Events" />
+                        <TextBlock Style="{StaticResource MonoText}"
+                                   Text="{Binding TotalEvents, StringFormat='{}{0:N0}'}"
+                                   FontSize="18" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,4">
+                        <TextBlock Style="{StaticResource CaptionText}" Text="Blocked" />
+                        <TextBlock FontSize="18"
+                                   Foreground="{StaticResource AccentRedBrush}"
+                                   FontFamily="{StaticResource MonoFont}"
+                                   Text="{Binding BlockedEvents}" />
+                    </StackPanel>
+
+                    <TextBlock Margin="0,8,0,0"
+                               Style="{StaticResource CaptionText}"
+                               Text="{Binding ModelStatusText}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ═══ EVENT LOG ═════════════════════════════════════════════ -->
+        <Border Grid.Row="2" Style="{StaticResource GlassCard}" Padding="0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="EVENT LOG"
+                           Style="{StaticResource CaptionText}"
+                           Margin="16,12,16,8" />
+
+                <DataGrid Grid.Row="1"
+                           ItemsSource="{Binding EventLog}"
+                           AutoGenerateColumns="False"
+                           IsReadOnly="True"
+                           Background="Transparent"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           BorderThickness="0"
+                           GridLinesVisibility="Horizontal"
+                           HorizontalGridLinesBrush="{StaticResource BorderBrush}"
+                           RowBackground="Transparent"
+                           AlternatingRowBackground="{StaticResource SurfaceElevatedBrush}"
+                           HeadersVisibility="Column"
+                           FontFamily="{StaticResource MonoFont}"
+                           FontSize="12"
+                           CanUserSortColumns="False"
+                           EnableRowVirtualization="True"
+                           VirtualizingPanel.IsVirtualizing="True">
+
+                    <DataGrid.ColumnHeaderStyle>
+                        <Style TargetType="DataGridColumnHeader">
+                            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter Property="FontSize" Value="11" />
+                            <Setter Property="Padding" Value="12,8" />
+                            <Setter Property="BorderThickness" Value="0,0,0,1" />
+                            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                        </Style>
+                    </DataGrid.ColumnHeaderStyle>
+
+                    <DataGrid.CellStyle>
+                        <Style TargetType="DataGridCell">
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="Padding" Value="12,6" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="DataGridCell">
+                                        <Border Padding="{TemplateBinding Padding}"
+                                                Background="{TemplateBinding Background}">
+                                            <ContentPresenter VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </DataGrid.CellStyle>
+
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="TIME" Binding="{Binding TimeString}" Width="100" />
+                        <DataGridTextColumn Header="SOURCE IP" Binding="{Binding SourceIP}" Width="130" />
+                        <DataGridTextColumn Header="PORT" Binding="{Binding DestPort}" Width="70" />
+                        <DataGridTextColumn Header="SCORE" Binding="{Binding ScoreString}" Width="80" />
+                        <DataGridTextColumn Header="STATUS" Binding="{Binding StatusString}" Width="100" />
+                        <DataGridTextColumn Header="ACTIVE SLOTS" Binding="{Binding ActiveSlots}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
