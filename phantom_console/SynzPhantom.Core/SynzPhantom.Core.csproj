@@ -8,9 +8,22 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Existing -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.18.*" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.*" />
     <PackageReference Include="System.Reactive" Version="6.*" />
+
+    <!-- B2B Persistence -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.*">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+
+    <!-- B2B Identity -->
+    <PackageReference Include="BCrypt.Net-Next" Version="4.*" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.*" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.*" />
   </ItemGroup>
 
 </Project>

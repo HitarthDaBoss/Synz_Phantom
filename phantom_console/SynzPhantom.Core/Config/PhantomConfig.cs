@@ -29,4 +29,40 @@ public class PhantomConfig
 
     /// <summary>Whether to attempt CUDA GPU acceleration for ONNX inference.</summary>
     public bool UseCudaProvider { get; set; } = false;
+
+    // ═══════════════════════════════════════════
+    // B2B API Connection (for remote/API mode)
+    // ═══════════════════════════════════════════
+
+    /// <summary>Base URL of the Phantom API when running in API-connected mode.</summary>
+    public string? ApiBaseUrl { get; set; }
+
+    /// <summary>API key for authenticating with the Phantom API.</summary>
+    public string? ApiKey { get; set; }
+
+    // ═══════════════════════════════════════════
+    // Database
+    // ═══════════════════════════════════════════
+
+    /// <summary>Database provider: "Sqlite" or "Postgres".</summary>
+    public string DatabaseProvider { get; set; } = "Sqlite";
+
+    /// <summary>Database connection string.</summary>
+    public string ConnectionString { get; set; } = "Data Source=phantom.db";
+
+    // ═══════════════════════════════════════════
+    // JWT Authentication
+    // ═══════════════════════════════════════════
+
+    /// <summary>Secret key for JWT signing (min 32 chars).</summary>
+    public string JwtSecret { get; set; } = "SynzPhantom_B2B_JWT_Secret_Key_2026_ChangeInProduction!";
+
+    /// <summary>JWT token expiration in hours.</summary>
+    public int JwtExpirationHours { get; set; } = 24;
+
+    /// <summary>JWT issuer claim.</summary>
+    public string JwtIssuer { get; set; } = "SynzPhantom.API";
+
+    /// <summary>JWT audience claim.</summary>
+    public string JwtAudience { get; set; } = "SynzPhantom.Clients";
 }

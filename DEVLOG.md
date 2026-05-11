@@ -4,7 +4,7 @@
 
 ---
 
-## 🟢 Current Status — 2026-05-08
+## 🟢 Current Status — 2026-05-11
 
 | Component | Status | Notes |
 |-----------|--------|-------|
@@ -12,17 +12,30 @@
 | Compression Engine | ✅ Verified | TT-SVD rank=(16,16), 91% reduction, 0.02MB ONNX export |
 | Edge Interceptor | ✅ Verified | C++20 ONNX Runtime v1.18.0, end-to-end mock pipeline tested |
 | Phantom Console | ✅ Verified | C# WPF dashboard, ONNX inference API, demo mode live |
+| B2B API Server | ✅ Verified | REST API + SQLite persistence + multi-tenancy + alert engine |
 
 ### Next Actions
-1. **[Training machine]** Wait for `checkpoint_0.pt` to appear in `results_phantom/` — confirms smoke test passed
-2. **[Training machine]** Launch production run: `py -3.12 -m qgan_factory.train --master --n_epochs 200 --batch_size 64 --save_interval 5`
-3. **[Dashboard]** Point Phantom Console at real `synz_phantom.onnx` for live ONNX inference (currently running in demo/simulated mode)
-4. **[Hardware]** Begin hardware interceptor development — connect C++ edge interceptor to C# dashboard via named pipe / TCP
+1. **[Training machine]** Wait for `checkpoint_0.pt` — then launch production run
+2. **[API]** `dotnet run --project SynzPhantom.API` → Swagger at `https://localhost:5001/swagger`
+3. **[API]** Configure alert rules (Discord/Syslog/Webhook) for production monitoring
+4. **[Portal]** Build Blazor Server customer-facing SOC portal
+5. **[Hardware]** Begin hardware interceptor development
 
 ---
 
 
 ## Changelog
+
+### feat: B2B Platform Layer — REST API + Persistence + Alerts + Multi-Tenancy
+**Date**: 2026-05-11
+
+Transformed the single-machine WPF dashboard into a B2B-ready platform:
+- **Identity & Multi-Tenancy** — Tenant orgs, users with RBAC (Admin/Analyst/ReadOnly), scoped API keys with SHA-256 hashing, immutable audit log
+- **Persistence** — EF Core SQLite with 8 tables, global query filters for tenant isolation (Tenant A can never see Tenant B's data)
+- **REST API** — ASP.NET Core Web API with dual auth (JWT + API key), 6 controllers (Auth, Telemetry, Events, Sensors, Alerts, Admin, Reports), Swagger/OpenAPI docs
+- **Alert Engine** — 4 channels (Discord, Webhook/SOAR, Syslog CEF for SIEM, Email), deduplication, cooldown, rule-based filtering by threat level and slot type
+- **Auto-seeding** — Default tenant "Synz Labs" + admin user created on first run
+- **Build verified**: `dotnet build` — 0 errors across all 4 projects
 
 ### feat: Phantom Console — C# API + WPF Dashboard (Codebase 4)
 **Date**: 2026-05-08
@@ -439,5 +452,11 @@ cmake --build . --config Release
 cd phantom_console
 dotnet build SynzPhantom.sln
 dotnet run --project SynzPhantom.Dashboard
+
+# 7. Run the B2B API Server (Swagger + REST endpoints)
+cd phantom_console
+dotnet run --project SynzPhantom.API
+# Swagger UI: https://localhost:5001/swagger
+# Default login: admin@synzlabs.io / phantom2026!
 ```
 
