@@ -1,0 +1,51 @@
+[Unit]
+Description=Synz Phantom - Cyber-Kinetic Active Defense System
+Documentation=https://github.com/synz-security/synz-phantom
+After=network.target syslog.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/synz-phantom/synz-phantom.conf
+ExecStart=/opt/synz-phantom/bin/synz_interceptor $SYNZ_INTERFACE $SYNZ_MODEL_PATH
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+
+# ─── SECURITY AND PRIVILEGE DE-ESCALATION ────────────────────────────────────
+# We need root for eBPF and iptables, but we lock down everything else.
+# No access to home directories, temporary directories are isolated.
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+
+# ─── CPU ISOLATION AND PERFORMANCE TUNING ────────────────────────────────────
+# The user specifically requested that this daemon does NOT affect host CPU
+# performance. We use Linux cgroups and scheduler policies to ensure this.
+
+# 1. CPU Quota: Hard limit on CPU usage.
+# 25% means the daemon can never consume more than 1/4 of a single CPU core,
+# even if there's a flood of network traffic.
+CPUQuota=25%
+
+# 2. CPU Weight: Relative priority when the system is under load.
+# Default is 100. Setting to 10 means if other processes need CPU,
+# Synz Phantom will aggressively yield to them.
+CPUWeight=10
+
+# 3. Nice Level: User-space scheduler priority.
+# 19 is the lowest possible priority. Host applications will always run first.
+Nice=19
+
+# 4. I/O Weight: Disk I/O priority (for syslog and blocklist writes).
+# Lowest priority to ensure we don't block database or app I/O.
+IOWeight=10
+
+# 5. CPU Affinity (Optional): Pin to a specific core.
+# If CPUNodeBind or CPUSchedulingPolicy is needed, it can be set here or via
+# a systemd override (systemctl edit synz-phantom).
+# Example: CPUBind=0
+
+[Install]
+WantedBy=multi-user.target

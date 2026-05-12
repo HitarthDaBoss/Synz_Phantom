@@ -1,0 +1,150 @@
+@page "/"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IThreatEventRepository EventsRepo
+@inject ISensorRepository SensorsRepo
+@implements IDisposable
+
+<PageTitle>Dashboard - Synz Phantom</PageTitle>
+
+<div class="grid-3">
+    <div class="glass-panel stat-card">
+        <div class="stat-label">Total Events (24h)</div>
+        <div class="stat-value">@Stats?.TotalEvents.ToString("N0")</div>
+    </div>
+    <div class="glass-panel stat-card">
+        <div class="stat-label">Threats Detected</div>
+        <div class="stat-value" style="color: var(--threat-high);">@Stats?.TotalThreats.ToString("N0")</div>
+    </div>
+    <div class="glass-panel stat-card">
+        <div class="stat-label">Kill-Switch Blocks</div>
+        <div class="stat-value" style="color: var(--threat-critical);">@Stats?.TotalBlocked.ToString("N0")</div>
+    </div>
+</div>
+
+<div class="grid-3" style="grid-template-columns: 2fr 1fr;">
+    <div class="glass-panel">
+        <h3>Live Threat Feed</h3>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Source</th>
+                    <th>Sensor</th>
+                    <th>Score</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (RecentEvents == null)
+                {
+                    <tr><td colspan="5">Loading...</td></tr>
+                }
+                else if (RecentEvents.Count == 0)
+                {
+                    <tr><td colspan="5" style="text-align:center; color: var(--text-muted);">No threats detected in the last hour.</td></tr>
+                }
+                else
+                {
+                    @foreach (var evt in RecentEvents)
+                    {
+                        <tr>
+                            <td>@evt.Timestamp.ToString("HH:mm:ss")</td>
+                            <td style="font-family: monospace;">@evt.SourceIP:@evt.DestPort</td>
+                            <td>@evt.Sensor?.Name</td>
+                            <td><span style="color: @GetScoreColor(evt.AnomalyScore)">@(evt.AnomalyScore.ToString("P1"))</span></td>
+                            <td>
+                                @if (evt.IsBlocked)
+                                {
+                                    <span class="badge badge-critical">Blocked</span>
+                                }
+                                else
+                                {
+                                    <span class="badge badge-medium">Allowed</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    
+    <div class="glass-panel">
+        <h3>Top Attack Types</h3>
+        @if (Stats != null && Stats.TopSlots.Any())
+        {
+            @foreach (var slot in Stats.TopSlots.Take(5))
+            {
+                <div style="margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span>@slot.Key</span>
+                        <span style="color: var(--accent-cyan); font-weight: bold;">@slot.Value</span>
+                    </div>
+                    <div style="width: 100%; background: var(--border-dim); height: 6px; border-radius: 3px;">
+                        <div style="width: @(slot.Value * 100.0 / Stats.TopSlots.Max(x => x.Value))%; background: var(--threat-high); height: 100%; border-radius: 3px; box-shadow: 0 0 10px var(--threat-high);"></div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <p style="color: var(--text-muted);">Insufficient data.</p>
+        }
+    </div>
+</div>
+
+@code {
+    private EventStats? Stats;
+    private List<ThreatEventEntity>? RecentEvents;
+    private PeriodicTimer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        _timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        _ = RunTimer();
+    }
+
+    private async Task RunTimer()
+    {
+        try
+        {
+            while (await _timer!.WaitForNextTickAsync())
+            {
+                await LoadData();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task LoadData()
+    {
+        var to = DateTime.UtcNow;
+        var from = to.AddDays(-1);
+        Stats = await EventsRepo.GetStatsAsync(from, to);
+        
+        var query = await EventsRepo.QueryAsync(
+            from: DateTime.UtcNow.AddHours(-1), 
+            to: null, 
+            minLevel: ThreatLevel.Medium, 
+            sensorId: null, 
+            page: 1, 
+            pageSize: 10);
+        RecentEvents = query.Items;
+    }
+
+    private string GetScoreColor(float score) => score switch
+    {
+        > 0.95f => "var(--threat-critical)",
+        > 0.7f => "var(--threat-high)",
+        > 0.4f => "var(--threat-medium)",
+        _ => "var(--threat-low)"
+    };
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

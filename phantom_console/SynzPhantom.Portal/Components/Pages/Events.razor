@@ -1,0 +1,127 @@
+@page "/events"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IThreatEventRepository EventsRepo
+
+<PageTitle>Threat Events - Synz Phantom</PageTitle>
+
+<div class="topbar-actions" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
+    <h2>Threat Events Log</h2>
+    <div>
+        <button class="btn btn-primary" @onclick="LoadData">Refresh</button>
+    </div>
+</div>
+
+<div class="glass-panel">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Timestamp</th>
+                <th>Source IP</th>
+                <th>Target Port</th>
+                <th>Threat Level</th>
+                <th>Score</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (ThreatEvents == null)
+            {
+                <tr><td colspan="7">Loading data...</td></tr>
+            }
+            else if (ThreatEvents.Count == 0)
+            {
+                <tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No events found in this timeframe.</td></tr>
+            }
+            else
+            {
+                @foreach (var evt in ThreatEvents)
+                {
+                    <tr>
+                        <td>@evt.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td style="font-family: monospace;">@evt.SourceIP</td>
+                        <td style="font-family: monospace;">@evt.DestPort</td>
+                        <td>
+                            @if (evt.ThreatLevel == ThreatLevel.Critical) { <span class="badge badge-critical">Critical</span> }
+                            else if (evt.ThreatLevel == ThreatLevel.High) { <span class="badge badge-high">High</span> }
+                            else if (evt.ThreatLevel == ThreatLevel.Medium) { <span class="badge badge-medium">Medium</span> }
+                            else { <span class="badge badge-low">Low</span> }
+                        </td>
+                        <td style="color: var(--accent-cyan);">@evt.AnomalyScore.ToString("P1")</td>
+                        <td>
+                            @(evt.IsBlocked ? "Blocked" : "Allowed")
+                        </td>
+                        <td>
+                            <button class="btn" style="padding: 6px 12px; font-size: 0.8rem;" @onclick="() => ExpandEvent(evt)">Details</button>
+                        </td>
+                    </tr>
+                    @if (ExpandedEventId == evt.Id)
+                    {
+                        <tr style="background: rgba(0, 212, 255, 0.05);">
+                            <td colspan="7" style="padding: 24px;">
+                                <div style="display: flex; gap: 48px;">
+                                    <div>
+                                        <h4 style="margin-bottom: 8px;">Active Diagnostics</h4>
+                                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                            @{
+                                                var slots = System.Text.Json.JsonSerializer.Deserialize<string[]>(evt.ActiveSlotsJson) ?? [];
+                                                foreach(var slot in slots)
+                                                {
+                                                    <span class="badge badge-high" style="font-size: 0.9rem;">@slot</span>
+                                                }
+                                                if (slots.Length == 0)
+                                                {
+                                                    <span style="color: var(--text-muted);">None detected</span>
+                                                }
+                                            }
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <h4 style="margin-bottom: 8px;">Detection Sensor</h4>
+                                        <p style="margin: 0; color: var(--text-main);">@evt.Sensor?.Name <span style="color: var(--text-muted);">(@evt.SensorId)</span></p>
+                                    </div>
+                                    <div>
+                                        <h4 style="margin-bottom: 8px;">Inference Latency</h4>
+                                        <p style="margin: 0; color: var(--accent-cyan);">@evt.InferenceLatencyMs.ToString("F2") ms</p>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private List<ThreatEventEntity>? ThreatEvents;
+    private Guid? ExpandedEventId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        var result = await EventsRepo.QueryAsync(
+            from: DateTime.UtcNow.AddDays(-7),
+            to: null,
+            minLevel: ThreatLevel.Medium,
+            sensorId: null,
+            page: 1,
+            pageSize: 50
+        );
+        ThreatEvents = result.Items;
+    }
+
+    private void ExpandEvent(ThreatEventEntity evt)
+    {
+        if (ExpandedEventId == evt.Id)
+            ExpandedEventId = null;
+        else
+            ExpandedEventId = evt.Id;
+    }
+}

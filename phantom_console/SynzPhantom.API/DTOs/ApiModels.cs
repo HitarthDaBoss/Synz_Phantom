@@ -30,8 +30,31 @@ public record ApiKeyCreatedResponse(Guid Id, string KeyPrefix, string Label, str
 }
 
 // ═══════════════════════════════════════════
-// TELEMETRY
+// TELEMETRY — Ingestion from Synz Intercept / Synz Phantom edge nodes
 // ═══════════════════════════════════════════
+
+/// <summary>
+/// TelemetryRequest — Payload sent by edge nodes to report a detected event.
+/// 
+/// Fields:
+///   SensorId         — The edge node's registered sensor GUID
+///   Features         — Optional 384-dim feature vector (for server-side inference fallback)
+///   AnomalyScore     — Pre-computed Wasserstein score from the edge ONNX model
+///   SourceIp         — The attacker's IP address (from the eBPF packet parser)
+///   DestPort         — Target port being attacked (e.g., 445 for SMB)
+///   ActiveSlots      — Diagnostic slot labels (e.g., ["DoS", "SMB"])
+///   IsBlocked        — Whether the kill switch fired on the edge node
+///   InferenceLatencyUs — How long the edge ONNX inference took (microseconds)
+/// </summary>
+public record TelemetryRequest(
+    Guid SensorId,
+    float[]? Features = null,
+    float? AnomalyScore = null,
+    string? SourceIp = null,
+    int DestPort = 0,
+    string[]? ActiveSlots = null,
+    bool IsBlocked = false,
+    float? InferenceLatencyUs = null);
 
 public record TelemetrySubmitRequest(Guid SensorId, float[] Features);
 public record TelemetryBatchRequest(Guid SensorId, float[][] Features);

@@ -1,0 +1,71 @@
+@page "/sensors"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject ISensorRepository SensorsRepo
+
+<PageTitle>Sensors Fleet - Synz Phantom</PageTitle>
+
+<div class="topbar-actions" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
+    <h2>Sensor Fleet Management</h2>
+    <div>
+        <button class="btn btn-primary">Deploy New Sensor</button>
+    </div>
+</div>
+
+<div class="grid-3">
+    @if (SensorList == null)
+    {
+        <p>Loading fleet data...</p>
+    }
+    else if (SensorList.Count == 0)
+    {
+        <div class="glass-panel" style="grid-column: span 3; text-align: center; padding: 48px;">
+            <h3 style="color: var(--text-muted);">No sensors deployed</h3>
+            <p>Deploy your first edge interceptor to start capturing telemetry.</p>
+        </div>
+    }
+    else
+    {
+        @foreach (var sensor in SensorList)
+        {
+            <div class="glass-panel">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+                    <h3 style="margin: 0;">@sensor.Name</h3>
+                    @if (sensor.Status == SensorStatus.Online) { <span class="badge badge-normal">Online</span> }
+                    else if (sensor.Status == SensorStatus.Stale) { <span class="badge badge-medium">Stale</span> }
+                    else { <span class="badge badge-critical">Offline</span> }
+                </div>
+                
+                <div style="margin-bottom: 24px;">
+                    <div style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 4px;">Location</div>
+                    <div>@(sensor.Location ?? "Unspecified")</div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                    <div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">Total Events</div>
+                        <div style="font-size: 1.2rem; color: var(--text-main); font-weight: 600;">@sensor.TotalEventsProcessed.ToString("N0")</div>
+                    </div>
+                    <div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">Threats</div>
+                        <div style="font-size: 1.2rem; color: var(--threat-high); font-weight: 600;">@sensor.TotalThreatsDetected.ToString("N0")</div>
+                    </div>
+                </div>
+                
+                <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+                    <span>IP: @(sensor.IpAddress ?? "Unknown")</span>
+                    <span>Last Ping: @(sensor.LastHeartbeat?.ToString("HH:mm:ss") ?? "Never")</span>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<SensorEntity>? SensorList;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SensorList = await SensorsRepo.GetAllAsync();
+    }
+}

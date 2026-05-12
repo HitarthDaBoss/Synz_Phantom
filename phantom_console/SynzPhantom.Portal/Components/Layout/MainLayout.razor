@@ -1,0 +1,36 @@
+@inherits LayoutComponentBase
+@inject NavigationManager NavigationManager
+
+<div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h2>Synz Phantom</h2>
+        </div>
+        <NavMenu />
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Topbar -->
+        <header class="topbar">
+            <div class="page-title">
+                <!-- Page title could go here if injected -->
+            </div>
+            <div class="user-profile">
+                <!-- User info will go here after auth -->
+            </div>
+        </header>
+
+        <!-- Dynamic Content -->
+        <div class="page-content">
+            @Body
+        </div>
+    </main>
+</div>
+
+<div id="blazor-error-ui" style="display: none; background: #ff0040; color: white; padding: 10px; position: fixed; bottom: 0; width: 100%; text-align: center; z-index: 9999;">
+    An unhandled error has occurred.
+    <a href="" class="reload">Reload</a>
+    <a class="dismiss">🗙</a>
+</div>

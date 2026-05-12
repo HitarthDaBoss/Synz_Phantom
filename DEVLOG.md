@@ -1,6 +1,39 @@
-# Synz Phantom — Development Log & Agent Handoff
+# SYNZ SECURITY: MASTER WORKSPACE CONTEXT & ARCHITECTURE
 
-> **Purpose**: This file is the primary handoff document. If a new agent picks up this project, read this first before touching any code.
+> **System Directive**: This is the primary context document for the Synz Security cyber-kinetic active defense ecosystem, designed for enterprise Operational Technology (OT) and critical infrastructure. 
+
+## 1. The Core Mission
+We are building a "bump-in-the-wire" hardware appliance that stops zero-day ransomware inside the network cable before it reaches the target CPU. 
+* We do not build passive firewalls that send alerts. 
+* We use a proprietary Split-Head Quantum Generative Adversarial Network (QGAN) to mathematically detect mutated payloads.
+* We execute the network interception at Ring -1 in under 50 microseconds.
+* When a lethal threat is detected, the software physically triggers a Normally Closed (NC) Solid-State Relay via a GPIO pin to sever the ethernet connection.
+
+## 2. The Hardware Context
+The code executes on custom Carrier Boards (Synz Intercept and Synz Micro) housing ARM/x86 System-on-Modules (SoMs). 
+* Dual Gigabit Ethernet PHYs.
+* Physical wire-cut relay hardwired to a specific GPIO pin on the SoM. 
+* C++ code must interact with bare metal using memory-mapped I/O (e.g., `libgpiod`).
+
+## 3. The Software Architecture
+
+### A. Synz Phantom (The Edge Execution Engine)
+The ultra-low-latency interceptor running on the physical appliance (`edge_interceptor/`).
+* **The Packet Parser (C)**: eBPF (XDP) programs running inside the NIC driver. Lockless, zero-copy, using LRU Hash Maps for connection state tracking.
+* **The Orchestrator (C++)**: User-space engine polling eBPF maps, formatting packet metadata into a tensor.
+* **The Brain (C++ / ONNX Runtime)**: Loads pre-trained PyTorch models directly into CPU L1/L2 cache for sub-50 microsecond inference.
+* **The Trigger (C++)**: Evaluates the Wasserstein anomaly score. If threshold breached, pulls GPIO pin high via `libgpiod` to snap the physical relay.
+
+### B. Host Telemetry Agent (The Second AI Head)
+A stealthy agent deployed on vulnerable factory servers.
+* **The Probe (x86 Assembly / C++)**: Reads Hardware Performance Counters (PMUs) to detect ransomware detonation (L1/L2 cache misses, massive branch mispredictions).
+* **The Transport**: Packages telemetry into lightweight UDP streams back to the Synz Intercept node.
+
+### C. Synz Core (The Air-Gapped Cloud & Control Plane)
+The localized enterprise server that handles heavy lifting, AI training, and UI.
+* **The Foundry (Python / PyTorch)**: Runs the WGAN-GP training loop, Digital Twin RL environment, and TT model compression (`qgan_factory/`).
+* **The Dashboard (C# / .NET)**: The enterprise Control Plane for the factory CISO to manage the hardware fleet (`SynzPhantom.API` & `SynzPhantom.Portal`).
+* **The Visualizer (Three.js / WebGL)**: 3D digital twin rendering of the factory floor, showing network traffic and physical wire-cuts in real-time.
 
 ---
 
