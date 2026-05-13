@@ -19,7 +19,15 @@
 #include <sstream>
 #include <algorithm>
 #include <cstdlib>  /* system() */
+#ifndef _WIN32
 #include <syslog.h> /* syslog() for daemon logging */
+#else
+#include <cstdio>
+#define LOG_INFO 6
+#define LOG_ERR 3
+#define LOG_WARNING 4
+#define syslog(level, ...) do { printf(__VA_ARGS__); printf("\n"); } while(0)
+#endif
 
 /* ---------------------------------------------------------------------------
  * Constructor — Initialize and restore previous blocks
@@ -84,25 +92,34 @@ void SoftwareKillSwitch::BlockIP(const std::string& ip) {
         return;
     }
 
-    /* Execute iptables commands */
-    bool ok_input   = ExecuteIptables("-I INPUT -s " + ip + " -j DROP");
-    bool ok_forward = ExecuteIptables("-I FORWARD -s " + ip + " -j DROP");
+    /* Execute firewall commands */
+#ifndef _WIN32
+    bool ok_input   = ExecuteSystemCommand("iptables -I INPUT -s " + ip + " -j DROP");
+    bool ok_forward = ExecuteSystemCommand("iptables -I FORWARD -s " + ip + " -j DROP");
+#else
+    bool ok_input   = ExecuteSystemCommand("netsh advfirewall firewall add rule name=\"Synz_Block_" + ip + "\" dir=in action=block remoteip=" + ip);
+    bool ok_forward = ExecuteSystemCommand("netsh advfirewall firewall add rule name=\"Synz_Block_" + ip + "\" dir=out action=block remoteip=" + ip);
+#endif
 
     if (ok_input && ok_forward) {
         blocked_ips_.push_back(ip);
         SaveBlocklist();
 
         syslog(LOG_CRIT, "SynzPhantom: 🔴 BLOCKED attacker IP: %s "
-               "(iptables INPUT+FORWARD DROP)", ip.c_str());
+               "(Firewall DROP)", ip.c_str());
 
         std::cout << "╔══════════════════════════════════════════════════╗" << std::endl;
         std::cout << "║  ⚡ SOFTWARE KILL — IP BLOCKED: " << ip << std::endl;
+#ifndef _WIN32
         std::cout << "║  iptables -I INPUT -s " << ip << " -j DROP" << std::endl;
+#else
+        std::cout << "║  netsh advfirewall firewall add rule name=\"Synz_Block_" << ip << "\"" << std::endl;
+#endif
         std::cout << "║  Total blocked IPs: " << blocked_ips_.size() << std::endl;
         std::cout << "╚══════════════════════════════════════════════════╝" << std::endl;
     } else {
-        syslog(LOG_ERR, "SynzPhantom: FAILED to block IP %s via iptables. "
-               "Check permissions (need root).", ip.c_str());
+        syslog(LOG_ERR, "SynzPhantom: FAILED to block IP %s via firewall. "
+               "Check permissions (need root/admin).", ip.c_str());
     }
 }
 
@@ -115,8 +132,12 @@ void SoftwareKillSwitch::UnblockIP(const std::string& ip) {
     auto it = std::find(blocked_ips_.begin(), blocked_ips_.end(), ip);
     if (it == blocked_ips_.end()) return;
 
-    ExecuteIptables("-D INPUT -s " + ip + " -j DROP");
-    ExecuteIptables("-D FORWARD -s " + ip + " -j DROP");
+#ifndef _WIN32
+    ExecuteSystemCommand("iptables -D INPUT -s " + ip + " -j DROP");
+    ExecuteSystemCommand("iptables -D FORWARD -s " + ip + " -j DROP");
+#else
+    ExecuteSystemCommand("netsh advfirewall firewall delete rule name=\"Synz_Block_" + ip + "\"");
+#endif
 
     blocked_ips_.erase(it);
     SaveBlocklist();
@@ -131,8 +152,12 @@ void SoftwareKillSwitch::Deactivate() {
     std::lock_guard<std::mutex> lock(mutex_);
 
     for (const auto& ip : blocked_ips_) {
-        ExecuteIptables("-D INPUT -s " + ip + " -j DROP");
-        ExecuteIptables("-D FORWARD -s " + ip + " -j DROP");
+#ifndef _WIN32
+        ExecuteSystemCommand("iptables -D INPUT -s " + ip + " -j DROP");
+        ExecuteSystemCommand("iptables -D FORWARD -s " + ip + " -j DROP");
+#else
+        ExecuteSystemCommand("netsh advfirewall firewall delete rule name=\"Synz_Block_" + ip + "\"");
+#endif
     }
 
     blocked_ips_.clear();
@@ -162,9 +187,13 @@ std::vector<std::string> SoftwareKillSwitch::GetBlockedIPs() const {
  * nftables' libnftables for direct kernel netfilter manipulation
  * (avoids fork/exec overhead).
  * --------------------------------------------------------------------------- */
-bool SoftwareKillSwitch::ExecuteIptables(const std::string& args) {
-    std::string cmd = "iptables " + args + " 2>/dev/null";
-    int ret = system(cmd.c_str());
+bool SoftwareKillSwitch::ExecuteSystemCommand(const std::string& cmd) {
+#ifndef _WIN32
+    std::string full_cmd = cmd + " 2>/dev/null";
+#else
+    std::string full_cmd = cmd + " >nul 2>nul";
+#endif
+    int ret = system(full_cmd.c_str());
     return (ret == 0);
 }
 
@@ -202,9 +231,14 @@ void SoftwareKillSwitch::LoadBlocklist() {
     while (std::getline(f, ip)) {
         if (ip.empty()) continue;
 
-        /* Re-apply iptables rules (they may have been flushed on reboot) */
-        ExecuteIptables("-I INPUT -s " + ip + " -j DROP");
-        ExecuteIptables("-I FORWARD -s " + ip + " -j DROP");
+        /* Re-apply firewall rules (they may have been flushed on reboot) */
+#ifndef _WIN32
+        ExecuteSystemCommand("iptables -I INPUT -s " + ip + " -j DROP");
+        ExecuteSystemCommand("iptables -I FORWARD -s " + ip + " -j DROP");
+#else
+        ExecuteSystemCommand("netsh advfirewall firewall add rule name=\"Synz_Block_" + ip + "\" dir=in action=block remoteip=" + ip);
+        ExecuteSystemCommand("netsh advfirewall firewall add rule name=\"Synz_Block_" + ip + "\" dir=out action=block remoteip=" + ip);
+#endif
         blocked_ips_.push_back(ip);
         restored++;
     }

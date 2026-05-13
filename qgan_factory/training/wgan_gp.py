@@ -462,26 +462,26 @@ def train(args):
                 if os.path.exists(flag_path):
                     os.remove(flag_path)
 
-    # ── Save loss CSV ────────────────────────────────────────────────────
-    csv_path = os.path.join(args.out_folder, "training_loss_history.csv")
-    with open(csv_path, "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(
-            [
-                "epoch", "d_loss", "wasserstein", "diagnostic_real",
-                "diagnostic_fake", "network_loss", "total_g_loss",
-            ]
-        )
-        for i in range(len(epoch_losses["epoch"])):
+        # ── Save loss CSV ────────────────────────────────────────────────────
+        csv_path = os.path.join(args.out_folder, "training_loss_history.csv")
+        with open(csv_path, "w", newline="") as f:
+            writer = csv.writer(f)
             writer.writerow(
                 [
-                    epoch_losses["epoch"][i],
-                    epoch_losses["d_loss"][i],
-                    epoch_losses["wasserstein"][i],
-                    epoch_losses["diagnostic_real"][i],
-                    epoch_losses["diagnostic_fake"][i],
-                    epoch_losses["network_loss"][i],
-                    epoch_losses["total_g_loss"][i],
+                    "epoch", "d_loss", "wasserstein", "diagnostic_real",
+                    "diagnostic_fake", "network_loss", "total_g_loss",
                 ]
             )
-    print(f"Saved training loss history to {csv_path}")
+            for j in range(len(epoch_losses["epoch"])):
+                writer.writerow(
+                    [
+                        epoch_losses["epoch"][j],
+                        epoch_losses["d_loss"][j],
+                        epoch_losses["wasserstein"][j],
+                        epoch_losses["diagnostic_real"][j],
+                        epoch_losses["diagnostic_fake"][j],
+                        epoch_losses["network_loss"][j],
+                        epoch_losses["total_g_loss"][j],
+                    ]
+                )
+        print(f"Saved training loss history to {csv_path}")

@@ -97,14 +97,6 @@
                     <Border Grid.Row="1" Background="{StaticResource SurfaceElevatedBrush}"
                             CornerRadius="6" MinHeight="120">
                         <Grid>
-                            <!-- Simple visual indicator using ItemsControl -->
-                            <ItemsControl ItemsSource="{Binding ScoreTimeline}" Margin="4">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <Canvas ClipToBounds="True" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
 
                             <!-- Threshold line indicator -->
                             <TextBlock Text="━━━ threshold 0.95"

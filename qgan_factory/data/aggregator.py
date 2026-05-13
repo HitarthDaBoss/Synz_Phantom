@@ -16,8 +16,9 @@ import argparse
 import time
 import torch
 import numpy as np
-import pandas as pd
-from sklearn.preprocessing import MinMaxScaler
+import pandas as pd # type: ignore
+from sklearn.preprocessing import MinMaxScaler # type: ignore
+from typing import Any
 
 # ─────────────────────────────────────────────
 # Dataset-Specific Configuration
@@ -203,7 +204,7 @@ def process_dataset(name: str, csv_paths: list, data_dim: int, chunk_size: int):
         try:
             # Chunk-read to handle files up to 4 GB safely
             # UNSW-NB15 raw files have no header — inject column names
-            kwargs = dict(chunksize=chunk_size, low_memory=False,
+            kwargs: dict[str, Any] = dict(chunksize=chunk_size, low_memory=False,
                          encoding='latin-1', on_bad_lines='skip')
             if name == 'unswnb15':
                 kwargs['header'] = None

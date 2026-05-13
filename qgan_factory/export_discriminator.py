@@ -22,12 +22,10 @@ def main():
     ckpt = torch.load(args.checkpoint, map_location="cpu")
 
     critic_state = ckpt["critic"]
-    q_head_state = ckpt["q_head"]
     epoch = ckpt["epoch"]
 
     export = {
         "critic": critic_state,
-        "q_head": q_head_state,
         "epoch": epoch,
         "input_dim": 400,  # data_dim(384) + label_dim(16)
         "architecture": "ClassicalCritic(400 -> 512 -> 256 -> 1)",

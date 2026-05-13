@@ -139,8 +139,15 @@ int main(int argc, char** argv) {
      *   - "monitor": Uses MockKillSwitch (logs only)
      * ----------------------------------------------------------------------- */
 #ifdef USE_MOCKS
-    std::string kill_mode = "mock";
-    std::unique_ptr<IKillSwitch> kill_switch = std::make_unique<MockKillSwitch>();
+    const char* env_kill_mode = std::getenv("SYNZ_KILL_MODE");
+    std::string kill_mode = env_kill_mode ? env_kill_mode : "mock";
+
+    std::unique_ptr<IKillSwitch> kill_switch;
+    if (kill_mode == "software") {
+        kill_switch = std::make_unique<SoftwareKillSwitch>();
+    } else {
+        kill_switch = std::make_unique<MockKillSwitch>();
+    }
 #else
     const char* env_kill_mode = std::getenv("SYNZ_KILL_MODE");
     std::string kill_mode = env_kill_mode ? env_kill_mode : "hardware";

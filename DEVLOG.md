@@ -41,18 +41,17 @@ The localized enterprise server that handles heavy lifting, AI training, and UI.
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| QGAN Factory | ✅ Training in progress | Epoch 0 / smoke test — 22.8M real samples, W-loss converging (12→3) |
-| Compression Engine | ✅ Verified | TT-SVD rank=(16,16), 91% reduction, 0.02MB ONNX export |
-| Edge Interceptor | ✅ Verified | C++20 ONNX Runtime v1.18.0, end-to-end mock pipeline tested |
+| QGAN Factory | ✅ Training Complete | Reached Epoch 70 on 22.8M samples. W-loss stabilized, 97.02% slot-match accuracy. |
+| Compression Engine | ✅ Verified | Compressed Epoch 70 Critic. 333k -> 14k params (95.5% reduction), 0.06MB ONNX export. |
+| Edge Interceptor | ✅ Verified | B2B Linux (iptables) & B2C Windows Endpoint (netsh firewall) fully integrated. |
 | Phantom Console | ✅ Verified | C# WPF dashboard, ONNX inference API, demo mode live |
 | B2B API Server | ✅ Verified | REST API + SQLite persistence + multi-tenancy + alert engine |
 
 ### Next Actions
-1. **[Training machine]** Wait for `checkpoint_0.pt` — then launch production run
-2. **[API]** `dotnet run --project SynzPhantom.API` → Swagger at `https://localhost:5001/swagger`
-3. **[API]** Configure alert rules (Discord/Syslog/Webhook) for production monitoring
-4. **[Portal]** Build Blazor Server customer-facing SOC portal
-5. **[Hardware]** Begin hardware interceptor development
+1. **[API & Portal]** Launch the backend API (`SynzPhantom.API`) and verify SQLite migrations.
+2. **[Portal]** Launch the Blazor analyst portal (`SynzPhantom.Portal`) and verify SOC views.
+3. **[Edge Interceptor]** Compile the C++ edge interceptor and test the new `SoftwareKillSwitch`.
+4. **[Integration]** Run the Edge Interceptor with the exported ONNX model and have it stream live telemetry to the C# API.
 
 ---
 

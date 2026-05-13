@@ -42,7 +42,11 @@ class SoftwareKillSwitch : public IKillSwitch {
 public:
     /* Construct with path to the persistent blocklist file.
      * Blocked IPs are saved here so they survive daemon restarts. */
+#ifdef _WIN32
+    SoftwareKillSwitch(const std::string& blocklist_path = "synz_blocklist.txt");
+#else
     SoftwareKillSwitch(const std::string& blocklist_path = "/var/lib/synz-phantom/blocklist.txt");
+#endif
     ~SoftwareKillSwitch() override;
 
     /* Activate() — Block all traffic from the most recent attacker IP.
@@ -78,8 +82,8 @@ private:
     std::atomic<bool> active_{false};
     std::atomic<uint64_t> activation_count_{0};
 
-    /* Execute an iptables command. Returns true on success. */
-    bool ExecuteIptables(const std::string& args);
+    /* Execute an OS-level firewall command. Returns true on success. */
+    bool ExecuteSystemCommand(const std::string& cmd);
 
     /* Save the current blocklist to disk for persistence. */
     void SaveBlocklist();
