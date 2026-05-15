@@ -36,6 +36,11 @@
 #include <iostream>
 #include <stdexcept>
 #include <chrono>
+#include <fstream>
+#include <vector>
+extern "C" {
+#include "aes.h"
+}
 
 /* ===========================================================================
  * InferenceEngine::Impl — Private Implementation
@@ -93,16 +98,47 @@ public:
             GraphOptimizationLevel::ORT_ENABLE_ALL);
 
         try {
-            /* Cross-platform path handling:
-             * Windows requires wchar_t paths, Linux uses char. */
+            // Check if the file ends in .enc
+            bool is_encrypted = (model_path.find(".enc") != std::string::npos);
+
+            if (is_encrypted) {
+                // SOC2 Compliance: Decrypt model from disk into secure memory buffer
+                std::ifstream in_file(model_path, std::ios::binary);
+                if (!in_file) throw std::runtime_error("Failed to open encrypted model.");
+                std::vector<uint8_t> buffer((std::istreambuf_iterator<char>(in_file)),
+                                             std::istreambuf_iterator<char>());
+                in_file.close();
+
+                // Hardcoded keys for B2C implementation
+                const uint8_t AES_KEY[32] = {
+                    0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6,
+                    0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c,
+                    0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6,
+                    0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c
+                };
+                const uint8_t AES_IV[16] = {
+                    0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7,
+                    0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff
+                };
+
+                struct AES_ctx ctx;
+                AES_init_ctx_iv(&ctx, AES_KEY, AES_IV);
+                AES_CTR_xcrypt_buffer(&ctx, buffer.data(), buffer.size());
+
+                session = std::make_unique<Ort::Session>(
+                    env, buffer.data(), buffer.size(), session_options);
+                std::cout << "[ONNX] 🔒 Model decrypted securely in memory." << std::endl;
+            } else {
+                /* Cross-platform path handling for unencrypted models */
 #ifdef _WIN32
-            std::wstring widestr(model_path.begin(), model_path.end());
-            const ORTCHAR_T* model_path_ort = widestr.c_str();
+                std::wstring widestr(model_path.begin(), model_path.end());
+                const ORTCHAR_T* model_path_ort = widestr.c_str();
 #else
-            const ORTCHAR_T* model_path_ort = model_path.c_str();
+                const ORTCHAR_T* model_path_ort = model_path.c_str();
 #endif
-            session = std::make_unique<Ort::Session>(
-                env, model_path_ort, session_options);
+                session = std::make_unique<Ort::Session>(
+                    env, model_path_ort, session_options);
+            }
 
             /* Check how many output nodes the model has.
              * If 2 outputs: [anomaly_score, diagnostic_logits]

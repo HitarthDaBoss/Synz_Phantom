@@ -38,6 +38,9 @@
 
 #include "inference_engine.h"
 #include "packet_reader.h"
+#ifdef _WIN32
+#include "windows_packet_reader.h"
+#endif
 #include "kill_switch.h"
 #include "software_kill_switch.h"
 #include <iostream>
@@ -239,7 +242,11 @@ int main(int argc, char** argv) {
      *                and attaches it to the specified network interface.
      * ----------------------------------------------------------------------- */
 #ifdef USE_MOCKS
+#ifdef _WIN32
+    std::unique_ptr<IPacketReader> reader = std::make_unique<WindowsPacketReader>();
+#else
     std::unique_ptr<IPacketReader> reader = std::make_unique<MockPacketReader>();
+#endif
 #else
     std::unique_ptr<IPacketReader> reader =
         std::make_unique<PacketReader>("../ebpf/synz_xdp.o", iface_name);

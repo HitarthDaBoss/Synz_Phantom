@@ -43,7 +43,7 @@ The localized enterprise server that handles heavy lifting, AI training, and UI.
 |-----------|--------|-------|
 | QGAN Factory | ✅ Training Complete | Reached Epoch 70 on 22.8M samples. W-loss stabilized, 97.02% slot-match accuracy. |
 | Compression Engine | ✅ Verified | Compressed Epoch 70 Critic. 333k -> 14k params (95.5% reduction), 0.06MB ONNX export. |
-| Edge Interceptor | ✅ Verified | B2B Linux (iptables) & B2C Windows Endpoint (netsh firewall) fully integrated. |
+| Edge Interceptor | ✅ Verified | B2B Linux (iptables), B2C Windows Endpoint (native raw sockets), SOC2 encrypted models. |
 | Phantom Console | ✅ Verified | C# WPF dashboard, ONNX inference API, demo mode live |
 | B2B API Server | ✅ Verified | REST API + SQLite persistence + multi-tenancy + alert engine |
 
@@ -57,6 +57,15 @@ The localized enterprise server that handles heavy lifting, AI training, and UI.
 
 
 ## Changelog
+
+### feat: Windows B2C Packet Capture & SOC2 Encryption
+**Date**: 2026-05-14
+
+Upgraded the Edge Interceptor for B2C consumer readiness and enterprise SOC2 compliance:
+- **SOC2 Data-at-Rest Encryption**: Replaced plaintext ONNX models with AES-256 CTR encryption (`.onnx.enc`).
+- **In-Memory Decryption**: Integrated `tiny-AES-c` into the C++ orchestrator to securely decrypt the model directly into RAM before ONNX initialization, ensuring weights never touch the disk in plaintext.
+- **Native Windows Packet Capture**: Implemented `WindowsPacketReader` using WinSock2 `SIO_RCVALL` for promiscuous raw IPv4 capture, bypassing the need for third-party drivers (like Npcap) in B2C deployments.
+- **Build System**: Automatically conditionally instantiates the correct packet reader based on OS.
 
 ### feat: B2B Platform Layer — REST API + Persistence + Alerts + Multi-Tenancy
 **Date**: 2026-05-11

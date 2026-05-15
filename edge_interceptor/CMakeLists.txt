@@ -97,9 +97,13 @@ add_executable(synz_interceptor
     src/main.cpp
     src/inference_engine.cpp
     src/packet_reader.cpp
+    src/windows_packet_reader.cpp
     src/kill_switch.cpp
     src/software_kill_switch.cpp
+    src/aes.c
 )
+
+add_executable(encrypt_tool src/encrypt_tool.cpp src/aes.c)
 
 # Include directories
 target_include_directories(synz_interceptor PRIVATE
