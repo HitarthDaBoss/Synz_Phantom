@@ -96,17 +96,18 @@ public record EventStatsDto(
 // SENSORS
 // ═══════════════════════════════════════════
 
-public record CreateSensorRequest(string Name, string? Location, string? ModelVersion);
+public record CreateSensorRequest(string Name, string? Location, string? ModelVersion, string? SensorType = "SynzIntercept");
 
 public record SensorDto(
     Guid Id, string Name, string? Location, string? ModelVersion,
     string Status, DateTime? LastHeartbeat, long TotalEvents,
-    long TotalThreats, long TotalBlocked, string? IpAddress)
+    long TotalThreats, long TotalBlocked, string? IpAddress, string SensorType)
 {
     public static SensorDto From(SensorEntity s) =>
         new(s.Id, s.Name, s.Location, s.ModelVersion,
             s.Status.ToString(), s.LastHeartbeat,
-            s.TotalEventsProcessed, s.TotalThreatsDetected, s.TotalBlocked, s.IpAddress);
+            s.TotalEventsProcessed, s.TotalThreatsDetected, s.TotalBlocked, s.IpAddress,
+            s.SensorType.ToString());
 }
 
 public record SensorCreatedResponse(SensorDto Sensor, string ApiKey);

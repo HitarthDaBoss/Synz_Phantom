@@ -47,6 +47,7 @@ public class SensorsController : ControllerBase
             Name = request.Name,
             Location = request.Location,
             ModelVersion = request.ModelVersion,
+            SensorType = System.Enum.TryParse<SensorType>(request.SensorType, true, out var type) ? type : SensorType.SynzIntercept
         };
 
         await _sensors.CreateAsync(sensor);

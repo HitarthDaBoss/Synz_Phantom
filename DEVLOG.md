@@ -58,6 +58,13 @@ The localized enterprise server that handles heavy lifting, AI training, and UI.
 
 ## Changelog
 
+### feat: EXE Sanitization (Overlay Stripping) & Sensor Type Database Schema
+**Date**: 2026-05-27
+
+- **EXE Sanitization (CDR)**: Implemented `ExeSanitizer` in the `synz_prism` codebase. Parses Windows MZ/PE file structures, computes the precise end of mapped section data and digital signature tables, and truncates trailing byte overlays (where payloads hide). Tested and verified bit-per-bit identity on original binary after stripping appended dummy overlays.
+- **Product Setup Naming & Sensor Types**: Added `SensorType` enum (`SynzIntercept` / `SynzPrism`) to the `Synz_Phantom` core database and mapped it in `ApiModels` DTOs and `SensorsController` to differentiate between enterprise hardware devices and consumer software agents.
+- **Fleet UI Badges**: Integrated type markers into the Blazor `/sensors` fleet page to visually group nodes into `Synz Intercept (B2B)` and `Synz Prism (B2C)`.
+
 ### feat: Windows B2C Packet Capture & SOC2 Encryption
 **Date**: 2026-05-14
 

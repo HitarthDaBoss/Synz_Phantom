@@ -30,7 +30,12 @@
         {
             <div class="glass-panel">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
-                    <h3 style="margin: 0;">@sensor.Name</h3>
+                    <div>
+                        <h3 style="margin: 0;">@sensor.Name</h3>
+                        <span style="font-size: 0.75rem; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.5px;">
+                            @(sensor.SensorType == SensorType.SynzIntercept ? "Synz Intercept (B2B)" : "Synz Prism (B2C)")
+                        </span>
+                    </div>
                     @if (sensor.Status == SensorStatus.Online) { <span class="badge badge-normal">Online</span> }
                     else if (sensor.Status == SensorStatus.Stale) { <span class="badge badge-medium">Stale</span> }
                     else { <span class="badge badge-critical">Offline</span> }
