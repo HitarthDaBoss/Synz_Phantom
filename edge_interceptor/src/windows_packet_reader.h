@@ -15,7 +15,7 @@ public:
     WindowsPacketReader();
     ~WindowsPacketReader() override;
 
-    void Start(TelemetryCallback callback) override;
+    bool Start(TelemetryCallback callback) override;
     void Stop() override;
 
 private:

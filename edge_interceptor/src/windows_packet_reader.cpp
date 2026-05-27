@@ -43,28 +43,32 @@ WindowsPacketReader::~WindowsPacketReader() {
     WSACleanup();
 }
 
-void WindowsPacketReader::Start(TelemetryCallback callback) {
-    if (running_) return;
+bool WindowsPacketReader::Start(TelemetryCallback callback) {
+    if (running_) return true;
 
     // Create raw socket
     raw_socket_ = socket(AF_INET, SOCK_RAW, IPPROTO_IP);
     if (raw_socket_ == INVALID_SOCKET) {
         std::cerr << "[WinDivert/Raw] Failed to create raw socket. Are you running as Administrator?\n";
-        return;
+        return false;
     }
 
     // Get local hostname
     char hostname[256];
     if (gethostname(hostname, sizeof(hostname)) == SOCKET_ERROR) {
         std::cerr << "[WinDivert/Raw] Failed to get hostname.\n";
-        return;
+        closesocket(raw_socket_);
+        raw_socket_ = INVALID_SOCKET;
+        return false;
     }
 
     // Get local IP
     struct hostent* local = gethostbyname(hostname);
     if (local == nullptr) {
         std::cerr << "[WinDivert/Raw] Failed to resolve local host.\n";
-        return;
+        closesocket(raw_socket_);
+        raw_socket_ = INVALID_SOCKET;
+        return false;
     }
 
     struct sockaddr_in bind_addr;
@@ -75,7 +79,9 @@ void WindowsPacketReader::Start(TelemetryCallback callback) {
     // Bind socket to local IP
     if (bind(raw_socket_, (struct sockaddr*)&bind_addr, sizeof(bind_addr)) == SOCKET_ERROR) {
         std::cerr << "[WinDivert/Raw] Failed to bind raw socket.\n";
-        return;
+        closesocket(raw_socket_);
+        raw_socket_ = INVALID_SOCKET;
+        return false;
     }
 
     // Set promiscuous mode (SIO_RCVALL)
@@ -83,13 +89,16 @@ void WindowsPacketReader::Start(TelemetryCallback callback) {
     int rcvall_opt = RCVALL_ON;
     if (WSAIoctl(raw_socket_, SIO_RCVALL, &rcvall_opt, sizeof(rcvall_opt), nullptr, 0, &bytes_returned, nullptr, nullptr) == SOCKET_ERROR) {
         std::cerr << "[WinDivert/Raw] Failed to set promiscuous mode (SIO_RCVALL). Error: " << WSAGetLastError() << "\n";
-        return;
+        closesocket(raw_socket_);
+        raw_socket_ = INVALID_SOCKET;
+        return false;
     }
 
     std::cout << "[WinDivert/Raw] Windows Promiscuous Packet Capture LIVE on " << inet_ntoa(bind_addr.sin_addr) << "\n";
 
     running_ = true;
     worker_ = std::thread(&WindowsPacketReader::CaptureLoop, this, callback);
+    return true;
 }
 
 void WindowsPacketReader::Stop() {

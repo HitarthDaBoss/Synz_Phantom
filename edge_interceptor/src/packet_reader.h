@@ -67,7 +67,7 @@ public:
      *   Start() spawns a background thread for event polling and returns
      *   immediately. The callback will be invoked from that background thread.
      *   The caller must ensure the callback is thread-safe. */
-    virtual void Start(TelemetryCallback callback) = 0;
+    virtual bool Start(TelemetryCallback callback) = 0;
 
     /* Stop() — Gracefully shut down packet capture.
      *
@@ -93,7 +93,7 @@ public:
 #ifdef USE_MOCKS
 class MockPacketReader : public IPacketReader {
 public:
-    void Start(TelemetryCallback callback) override;
+    bool Start(TelemetryCallback callback) override;
     void Stop() override;
 private:
     std::atomic<bool> running_{false};
@@ -134,7 +134,7 @@ public:
                  const std::string& iface_name = "eth0");
     ~PacketReader() override;
 
-    void Start(TelemetryCallback callback) override;
+    bool Start(TelemetryCallback callback) override;
     void Stop() override;
 
 private:

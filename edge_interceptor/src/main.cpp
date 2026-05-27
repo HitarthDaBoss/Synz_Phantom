@@ -222,6 +222,22 @@ int main(int argc, char** argv) {
      * file is missing, we exit immediately — running without AI inference
      * defeats the entire purpose of the appliance.
      * ----------------------------------------------------------------------- */
+    /* Check if the external data file exists when referencing the standard model names */
+    if (model_path.find("synz_phantom") != std::string::npos) {
+        std::ifstream data_file("synz_phantom.onnx.data");
+        if (!data_file.good()) {
+            std::cerr << "═══════════════════════════════════════════════════" << std::endl;
+            std::cerr << "  FATAL ERROR: Missing external weights data file: synz_phantom.onnx.data" << std::endl;
+            std::cerr << "  This file contains the decomposed weights and MUST reside in the" << std::endl;
+            std::cerr << "  current working directory of the process for ONNX Runtime to load it." << std::endl;
+            std::cerr << "  " << std::endl;
+            std::cerr << "  RESOLUTION: Please run the interceptor from the repository root folder:" << std::endl;
+            std::cerr << "  .\\edge_interceptor\\build\\Release\\synz_interceptor.exe " << model_path << std::endl;
+            std::cerr << "═══════════════════════════════════════════════════" << std::endl;
+            return 1;
+        }
+    }
+
     InferenceEngine inference;
     try {
         inference.Initialize(model_path);
@@ -366,8 +382,17 @@ int main(int argc, char** argv) {
      * Step 7: Start the packet reader (begins capturing packets)
      * ----------------------------------------------------------------------- */
     std::cout << std::endl;
-    std::cout << "Starting packet capture..." << std::endl;
-    reader->Start(on_telemetry);
+    if (!reader->Start(on_telemetry)) {
+#if defined(USE_MOCKS) && defined(_WIN32)
+        std::cout << "⚠️ Windows Promiscuous packet capture failed (requires Administrator elevation)." << std::endl;
+        std::cout << "[WinDivert/Raw] Dynamically falling back to synthetic MockPacketReader (simulation)..." << std::endl;
+        reader = std::make_unique<MockPacketReader>();
+        reader->Start(on_telemetry);
+#else
+        std::cerr << "❌ Failed to start packet reader. Exiting." << std::endl;
+        return 1;
+#endif
+    }
 
     /* -----------------------------------------------------------------------
      * Step 8: Main loop — keep running until SIGINT/SIGTERM

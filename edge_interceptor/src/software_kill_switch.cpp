@@ -68,7 +68,7 @@ void SoftwareKillSwitch::Activate() {
     active_.store(true);
     activation_count_.fetch_add(1);
     syslog(LOG_CRIT, "SynzPhantom: ⚡ SOFTWARE KILL SWITCH ACTIVATED "
-           "(activation #%lu)", activation_count_.load());
+           "(activation #%llu)", activation_count_.load());
 }
 
 /* ---------------------------------------------------------------------------

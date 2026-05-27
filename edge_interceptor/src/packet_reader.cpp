@@ -25,7 +25,7 @@
  * =========================================================================== */
 #ifdef USE_MOCKS
 
-void MockPacketReader::Start(TelemetryCallback callback) {
+bool MockPacketReader::Start(TelemetryCallback callback) {
     std::cout << "╔══════════════════════════════════════════════════╗" << std::endl;
     std::cout << "║  [MOCK] Packet Reader — Synthetic Mode          ║" << std::endl;
     std::cout << "║  Generating fake events every 2 seconds         ║" << std::endl;
@@ -91,6 +91,7 @@ void MockPacketReader::Start(TelemetryCallback callback) {
             callback(event);
         }
     });
+    return true;
 }
 
 void MockPacketReader::Stop() {
@@ -250,7 +251,7 @@ static int handle_ringbuf_event(void *ctx, void *data, size_t size) {
 /* ---------------------------------------------------------------------------
  * Start() — Load eBPF, attach to XDP, and begin polling
  * --------------------------------------------------------------------------- */
-void PacketReader::Start(TelemetryCallback callback) {
+bool PacketReader::Start(TelemetryCallback callback) {
 #ifdef __linux__
     std::cout << "[BPF] Loading eBPF object: " << bpf_obj_path_ << std::endl;
 
@@ -258,7 +259,7 @@ void PacketReader::Start(TelemetryCallback callback) {
     bpf_impl_->obj = bpf_object__open_file(bpf_obj_path_.c_str(), nullptr);
     if (!bpf_impl_->obj) {
         std::cerr << "[BPF] ERROR: Failed to open " << bpf_obj_path_ << std::endl;
-        return;
+        return false;
     }
 
     /* Step 2: Load the eBPF program into the kernel.
@@ -270,7 +271,7 @@ void PacketReader::Start(TelemetryCallback callback) {
                   << std::endl;
         bpf_object__close(bpf_impl_->obj);
         bpf_impl_->obj = nullptr;
-        return;
+        return false;
     }
     std::cout << "[BPF] ✅ eBPF program loaded — verifier passed." << std::endl;
 
@@ -280,7 +281,7 @@ void PacketReader::Start(TelemetryCallback callback) {
     if (!prog) {
         std::cerr << "[BPF] ERROR: XDP program 'synz_xdp_intercept' not found."
                   << std::endl;
-        return;
+        return false;
     }
     bpf_impl_->prog_fd = bpf_program__fd(prog);
 
@@ -289,7 +290,7 @@ void PacketReader::Start(TelemetryCallback callback) {
     if (!bpf_impl_->ifindex) {
         std::cerr << "[BPF] ERROR: Interface '" << iface_name_
                   << "' not found." << std::endl;
-        return;
+        return false;
     }
 
     /* Step 5: Attach the XDP program to the network interface.
@@ -299,7 +300,7 @@ void PacketReader::Start(TelemetryCallback callback) {
                         0 /* XDP_FLAGS_SKB_MODE */, nullptr)) {
         std::cerr << "[BPF] ERROR: Failed to attach XDP to "
                   << iface_name_ << std::endl;
-        return;
+        return false;
     }
     std::cout << "[BPF] ✅ XDP attached to " << iface_name_
               << " (ifindex=" << bpf_impl_->ifindex << ")" << std::endl;
@@ -310,7 +311,7 @@ void PacketReader::Start(TelemetryCallback callback) {
     if (!map) {
         std::cerr << "[BPF] ERROR: Ring buffer map '"
                   << SYNZ_RINGBUF_MAP_NAME << "' not found." << std::endl;
-        return;
+        return false;
     }
 
     /* Step 7: Create the ring buffer consumer.
@@ -323,7 +324,7 @@ void PacketReader::Start(TelemetryCallback callback) {
         std::cerr << "[BPF] ERROR: Failed to create ring buffer consumer."
                   << std::endl;
         delete cb_ptr;
-        return;
+        return false;
     }
 
     std::cout << "[BPF] ✅ Ring buffer consumer ready. Polling for events..."
@@ -338,10 +339,12 @@ void PacketReader::Start(TelemetryCallback callback) {
             ring_buffer__poll(bpf_impl_->ringbuf, 100 /* timeout_ms */);
         }
     });
+    return true;
 
 #else
     std::cout << "[BPF] WARNING: Not on Linux — cannot load eBPF." << std::endl;
     std::cout << "[BPF] Falling back to no-op mode." << std::endl;
+    return false;
 #endif
 }
 
